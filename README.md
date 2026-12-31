@@ -1,9 +1,9 @@
-# Digits
+# Retro Counters
 
-Two retro numeric display suites for **DaVinci Resolve** — plus the Blender 3D models, vector references, and linear HDR EXR plates behind them:
+This repo contains two retro numeric display suites for **DaVinci Resolve**,— plus the Blender 3D models, vector references, and linear HDR EXR plates that power them.
 
-1. **Retro Rotary Suite** (`fusion/rotary/`) — Fusion-native 3D Edit-page generators modeled after 1950s/60s Cold-War mechanical drum counters, with ease-in/ease-out detent carry, optional motion blur, and a built-in auto-fitting cast-metal bezel.
-2. **Nixie Tube OpenFX Suite** (`openfx/nixie/`) — Native Apple Silicon (`arm64`) Metal-accelerated OpenFX 1.4 plugins rendering photorealistic IN-8 Nixie tubes and NE-2 neon separators from additive 16-bit linear HDR EXR plates, with physical cross-fades, power-up/flicker simulation, color-managed output, and a matching built-in cast-metal bezel.
+1. **Retro Rotary Suite** (`fusion/rotary/`) — Fusion-native 3D Edit-page generators modeled after 1950s/60s mechanical drum counters, with ease-in/ease-out detent carry, optional motion blur, and a built-in auto-fitting cast-metal bezel.
+2. **Nixie Tube OpenFX Suite** (`openfx/nixie/`) — Native Apple Silicon (`arm64`) Metal-accelerated OpenFX 1.4 plugins rendering photorealistic IN-8 Nixie tubes and NE-2 neon separators from additive 16-bit linear HDR EXR plates, with physical cross-fades, power-up/flicker simulation, color-managed output, and a matching built-in cast-metal bezel. This is an OpenFX plugin, and it would be nice if I'd tested a Windows build or deploying it into some other OpenFX-compatible editor, but alas, I am a man of clay feet.
 
 ---
 
@@ -11,14 +11,16 @@ Two retro numeric display suites for **DaVinci Resolve** — plus the Blender 3D
 
 | Display | Retro Rotary (Fusion Generators) | Nixie Tube (OpenFX Generators & Filters) |
 | --- | --- | --- |
-| **Counter / Currency** | **Retro Rotary Counter** — 1–8 digits, decimals, `$`/`€`/`£`/`¥`/`+`/`-` prefix, thousands separators, odometer carry | **Nixie Tube** — 1–12 tubes, Manual / Auto Counter / Per-Digit modes, step or cross-fade transitions |
+| **Counter / Currency** | **Retro Rotary Counter** — 1–8 digits, decimals, `$`/`€`/`£`/`¥`/`+`/`-` prefix (which tbh don't look all that great yet), thousands separators, odometer carry | **Nixie Tube** — 1–12 tubes, Manual / Auto Counter / Per-Digit modes, step or cross-fade transitions |
 | **Clock / Stopwatch** | **Retro Rotary Clock** — Directly keyframeable H/M/S/ms, 12-stop `0–5` tens wheels, 24h/12h/stopwatch, 3D colons & fractional seconds | **Nixie Clock** — Directly keyframeable H/M/S/ms + live Auto-Tick, NE-2 colons & fractional seconds (`0`–`3` digits) |
-| **Calendar Date** | **Retro Rotary Date** — Directly keyframeable Y/M/D, leap-year Gregorian rollover, 5 formats including wide `JAN–DEC` month drum | **Nixie Date** — Directly keyframeable Y/M/D, leap-year Gregorian rollover, `Y-M-D` / `M-D-Y` / `D-M-Y`, 4- or 2-digit year |
-| **Built-In Bezel** | Auto-fitting 1950s/60s cast-metal frame with circular slotted screws, red index pointers & shadows (moves with Edit Transform) | Matching auto-fitting cast-metal frame with neon bloom spillover over the recessed cavity & rim |
+| **Calendar Date** | **Retro Rotary Date** — Directly keyframeable Y/M/D, leap-year Gregorian rollover, 5 formats including wide `JAN–DEC` month drum | **Nixie Date** — Directly keyframeable Y/M/D, leap-year Gregorian rollover, `Y-M-D` / `M-D-Y` / `D-M-Y`, 4- or 2-digit year (no JAN-DEC because nixie tubes are strictly numeric, and we value realism here, I guess?) |
+| **Built-In Bezel** | Auto-fitting 1950s/60s cast-metal frame with circular slotted screws, red index pointers & shadows (moves when you drag the generator around the frame) | Matching auto-fitting cast-metal frame with neon bloom spillover over the recessed cavity & rim (also stays locked to the display) |
 
 ---
 
-## Quick Start (macOS)
+## Quick Start
+
+MacOS only here, because I wouldn't want to give you a comprehensive product, now would I? Just something that was convenient for me.
 
 ### Install the Retro Rotary Generators (Fusion)
 
@@ -50,8 +52,8 @@ Restart DaVinci Resolve. All three plugins (**Nixie Tube**, **Nixie Clock**, **N
 digits/
 ├── fusion/rotary/          # Fusion Edit-page .setting generators & install script
 ├── openfx/nixie/           # C++/Objective-C++/Metal OpenFX 1.4 plugin suite & tests
-├── blender/                # Blender source scenes (IN-8, NE-2, rotary wheel) & vector references
-├── assets/nixie/           # 15 pre-rendered 4K 16-bit half-float linear Rec.709 EXR plates
+├── blender/                # Blender source scenes
+├── assets/nixie/           # Pre-rendered 4K 16-bit half-float linear Rec.709 EXR plates
 └── docs/                   # Detailed user guides, build docs, and asset pipeline notes
 ```
 
