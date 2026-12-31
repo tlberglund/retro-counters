@@ -205,7 +205,7 @@ int main() {
         CHECK_NEAR(dst[i2 + 3], 0.55f, 5e-3f);
     }
 
-    // 7. Built-in Metal Frame (bezel, backing cavity, screws, pointers, drop shadow, Rec.709 color fidelity)
+    // 7. Built-in 2.5D PBR Metal Frame (bezel, backing cavity, screws, pointers, drop shadow, 4-way flanges, labels)
     {
         RenderParams frp;
         frp.width = W;
@@ -220,6 +220,7 @@ int main() {
         frp.frame.crinkleAmount = 0.0f; // Pure flat gunmetal for exact midpoint color check
         frp.frame.showScrews = true;
         frp.frame.showPointers = true;
+        frp.frame.glassGlare = 0.0f;
 
         renderCpuFullFrame(assets, frp, nullptr, dst.data());
 
@@ -230,13 +231,13 @@ int main() {
         CHECK_NEAR(dst[cornerIdx + 3], 0.0f, 1e-5f);
 
         // Mid-point of left flange (between outer left and window left, at vertical center) is opaque cast gunmetal
-        const int bezelX = static_cast<int>(fg.cx - 0.5f * fg.winW - 0.5f * fg.padXPx);
+        const int bezelX = static_cast<int>(fg.cx - 0.5f * fg.winW - 0.5f * fg.padLeftPx);
         const int bezelY = static_cast<int>(fg.cy);
         const size_t bezIdx = (static_cast<size_t>(bezelY * W + bezelX)) * 4;
         CHECK_NEAR(dst[bezIdx + 3], 1.0f, 1e-3f);
-        CHECK_NEAR(dst[bezIdx + 0], frp.frame.metalColorR, 0.04f);
-        CHECK_NEAR(dst[bezIdx + 1], frp.frame.metalColorG, 0.04f);
-        CHECK_NEAR(dst[bezIdx + 2], frp.frame.metalColorB, 0.04f);
+        CHECK_NEAR(dst[bezIdx + 0], frp.frame.metalColorR, 0.06f);
+        CHECK_NEAR(dst[bezIdx + 1], frp.frame.metalColorG, 0.06f);
+        CHECK_NEAR(dst[bezIdx + 2], frp.frame.metalColorB, 0.06f);
 
         // Inside the window near the bottom edge (outside tube glass, inside cavity) is dark opaque cavity
         const int cavX = static_cast<int>(fg.cx);
@@ -246,8 +247,8 @@ int main() {
         CHECK(dst[cavIdx + 0] < 0.05f && dst[cavIdx + 1] < 0.05f);
 
         // Just outside bottom-right outer edge has non-zero outer drop shadow alpha
-        const int dsX = static_cast<int>(fg.cx + 0.5f * fg.outerW + 2.0f);
-        const int dsY = static_cast<int>(fg.cy - 0.5f * fg.outerH - 2.0f);
+        const int dsX = static_cast<int>(fg.outerCx + 0.5f * fg.outerW + 2.0f);
+        const int dsY = static_cast<int>(fg.outerCy - 0.5f * fg.outerH - 2.0f);
         if (dsX >= 0 && dsX < W && dsY >= 0 && dsY < H) {
             const size_t dsIdx = (static_cast<size_t>(dsY * W + dsX)) * 4;
             CHECK(dst[dsIdx + 3] > 0.01f);
@@ -259,7 +260,55 @@ int main() {
         const MetalFrameGeometry fgLow = computeMetalFrameGeometry(frp.layout, frp.frame);
         CHECK_NEAR(fgLow.winH, fg.winH * 0.2f, 1e-2f);
         CHECK_NEAR(fgLow.cy, fg.cy + 0.15f * frp.layout.tubeHeightPx, 1e-2f);
-        CHECK_NEAR(fgLow.padXPx, fg.padXPx, 1e-2f);
+        CHECK_NEAR(fgLow.padLeftPx, fg.padLeftPx, 1e-2f);
+
+        // 8. Asymmetric 4-way flanges keep corner screws locked to the outer corners
+        MetalFrameParams asym = frp.frame;
+        asym.windowHeight = 1.0f;
+        asym.windowYOffset = 0.0f;
+        asym.padTop = 0.20f;
+        asym.padBottom = 0.05f;
+        asym.padLeft = 0.15f;
+        asym.padRight = 0.06f;
+        const MetalFrameGeometry fgAsym = computeMetalFrameGeometry(frp.layout, asym);
+        CHECK(fgAsym.valid);
+        const float outerTop    = fgAsym.outerCy + 0.5f * fgAsym.outerH;
+        const float outerBottom = fgAsym.outerCy - 0.5f * fgAsym.outerH;
+        const float outerLeft   = fgAsym.outerCx - 0.5f * fgAsym.outerW;
+        const float outerRight  = fgAsym.outerCx + 0.5f * fgAsym.outerW;
+        const float idealIns    = 1.45f * fgAsym.bevelPx + 0.68f * fgAsym.screwDiamPx;
+        // Top & left flanges are wide (> 2 * idealIns), so TL screw stays locked at idealIns from outer corner
+        CHECK_NEAR(outerTop - fgAsym.screwY[0], idealIns, 1e-2f);
+        CHECK_NEAR(fgAsym.screwX[0] - outerLeft, idealIns, 1e-2f);
+        // Bottom & right screws stay inside their narrower flanges
+        CHECK(fgAsym.screwY[3] > outerBottom && fgAsym.screwY[3] < fgAsym.cy - 0.5f * fgAsym.winH);
+        CHECK(fgAsym.screwX[3] < outerRight  && fgAsym.screwX[3] > fgAsym.cx + 0.5f * fgAsym.winW);
+
+        // 9. CoreText LabelRasterizer bottom-up orientation & anchor placement
+        auto rasterL = rasterizeFrameLabel("L", 0, "", 48.0f, 1.0f, LabelAppearance::EngravedStamped, 1080.0f);
+        CHECK(rasterL && rasterL->valid());
+        double bottomInk = 0.0, topInk = 0.0;
+        const int midY = rasterL->height / 2;
+        for (int y = 0; y < rasterL->height; ++y) {
+            for (int x = 0; x < rasterL->width; ++x) {
+                const float cov = rasterL->rgData[(static_cast<size_t>(y) * rasterL->width + x) * 2];
+                if (y < midY) bottomInk += cov;
+                else topInk += cov;
+            }
+        }
+        // In OpenFX bottom-up coords, capital "L" has its horizontal foot at low Y -> bottomInk > topInk
+        CHECK(bottomInk > topInk * 1.25);
+
+        // Label Position anchors auto-center on the requested flange
+        asym.labelText = "TEST";
+        asym.labelAnchor = LabelAnchor::TopFlange;
+        const MetalFrameGeometry fgTopLbl = computeMetalFrameGeometry(frp.layout, asym);
+        CHECK(fgTopLbl.labelRaster && fgTopLbl.labelRaster->valid());
+        CHECK(fgTopLbl.labelCy > fgTopLbl.cy + 0.5f * fgTopLbl.winH);
+
+        asym.labelAnchor = LabelAnchor::BottomFlange;
+        const MetalFrameGeometry fgBotLbl = computeMetalFrameGeometry(frp.layout, asym);
+        CHECK(fgBotLbl.labelCy < fgBotLbl.cy - 0.5f * fgBotLbl.winH);
     }
 
     std::cout << "test_cpu_renderer PASSED\n";

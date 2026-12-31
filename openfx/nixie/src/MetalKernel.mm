@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <deque>
 #include <mutex>
 #include <string>
 #include <unordered_map>
@@ -30,24 +31,32 @@ struct MetalUniforms {
     float tubeAmbient;
     float glowGain;
     float _padFloat0;
+
     int frameEnabled;
     int frameShowScrews;
     int frameShowPointers;
+    int frameHasLabel;
+    int frameLabelAppearance;
+    int frameLabelWidth;
+    int frameLabelHeight;
     int _padFrameInt;
+
     float frameCx;
     float frameCy;
     float frameWinW;
     float frameWinH;
     float frameWinR;
+    float frameOuterCx;
+    float frameOuterCy;
     float frameOuterW;
     float frameOuterH;
     float frameOuterR;
-    float framePadXPx;
-    float framePadYPx;
     float frameScaleRef;
     float frameBevelPx;
     float frameScrewDiamPx;
     float framePointerSizePx;
+    float frameScrewX[4];
+    float frameScrewY[4];
     float frameBoundHalfW;
     float frameBoundHalfH;
     float frameMetalR;
@@ -57,11 +66,18 @@ struct MetalUniforms {
     float frameCrinkleAmount;
     float frameBevelHighlight;
     float frameBevelShadow;
+    float frameEdgeWear;
+    float frameGlassGlare;
     float frameCavityOpacity;
     float frameInnerShadow;
     float frameOuterShadow;
-    float _padFrameFloat0;
-    float _padFrameFloat1;
+    float frameLabelOriginX;
+    float frameLabelOriginY;
+    float frameLabelDepth;
+    float frameLabelColorR;
+    float frameLabelColorG;
+    float frameLabelColorB;
+
     int slotKinds[kMaxSlots];
     float rects[kMaxSlots * 4];            // x0, y0, x1, y1 per slot
     float weights[kMaxSlots * kNumDigits]; // 16 * 10 weights
@@ -87,6 +103,9 @@ constant float kGaussianHalfKernel[9] = {
     0.1353353f / 9.6943736f
 };
 
+constant float kScrewCos[4] = {0.92718385f,  0.82903757f, 0.66913061f,  0.96592583f};
+constant float kScrewSin[4] = {0.37460659f, -0.55919290f, 0.74314483f, -0.25881905f};
+
 struct MetalUniforms {
     int width;
     int height;
@@ -104,24 +123,32 @@ struct MetalUniforms {
     float tubeAmbient;
     float glowGain;
     float _padFloat0;
+
     int frameEnabled;
     int frameShowScrews;
     int frameShowPointers;
+    int frameHasLabel;
+    int frameLabelAppearance;
+    int frameLabelWidth;
+    int frameLabelHeight;
     int _padFrameInt;
+
     float frameCx;
     float frameCy;
     float frameWinW;
     float frameWinH;
     float frameWinR;
+    float frameOuterCx;
+    float frameOuterCy;
     float frameOuterW;
     float frameOuterH;
     float frameOuterR;
-    float framePadXPx;
-    float framePadYPx;
     float frameScaleRef;
     float frameBevelPx;
     float frameScrewDiamPx;
     float framePointerSizePx;
+    float frameScrewX[4];
+    float frameScrewY[4];
     float frameBoundHalfW;
     float frameBoundHalfH;
     float frameMetalR;
@@ -131,11 +158,18 @@ struct MetalUniforms {
     float frameCrinkleAmount;
     float frameBevelHighlight;
     float frameBevelShadow;
+    float frameEdgeWear;
+    float frameGlassGlare;
     float frameCavityOpacity;
     float frameInnerShadow;
     float frameOuterShadow;
-    float _padFrameFloat0;
-    float _padFrameFloat1;
+    float frameLabelOriginX;
+    float frameLabelOriginY;
+    float frameLabelDepth;
+    float frameLabelColorR;
+    float frameLabelColorG;
+    float frameLabelColorB;
+
     int slotKinds[kMaxSlots];
     float rects[kMaxSlots * 4];
     float weights[kMaxSlots * kNumDigits];
@@ -307,7 +341,7 @@ inline float4 transformAndComposite(float4 tubeLinear, float3 glowLinear, float4
 }
 
 // ============================================================================
-// Procedural Cast-Metal Instrument Frame (bit-matched to src/MetalFrame.cpp)
+// 2.5D Heightmap -> Normal Map -> Studio IBL PBR Bezel (matched to MetalFrame.cpp)
 // ============================================================================
 
 inline float sdRoundedBox(float px, float py, float cx, float cy, float w, float h, float r) {
@@ -319,12 +353,6 @@ inline float sdRoundedBox(float px, float py, float cx, float cy, float w, float
     float ox = max(dx, 0.0f);
     float oy = max(dy, 0.0f);
     return sqrt(ox * ox + oy * oy) + min(max(dx, dy), 0.0f) - rr;
-}
-
-inline float sdCircle(float px, float py, float cx, float cy, float radius) {
-    float dx = px - cx;
-    float dy = py - cy;
-    return sqrt(dx * dx + dy * dy) - radius;
 }
 
 inline float sdRotatedBox(float px, float py, float cx, float cy, float halfW, float halfH, float cosA, float sinA) {
@@ -344,6 +372,17 @@ inline float sdfMask(float d, float softPx) {
     return 1.0f - smoothstep(-e, e, d);
 }
 
+inline float filletedChamfer(float t, float fillet) {
+    float s = clamp(t, 0.0f, 1.0f);
+    float f = clamp(fillet, 0.02f, 0.45f);
+    float k = 1.0f / (1.0f - 0.5f * f);
+    if (s <= 1.0f - f) {
+        return k * s;
+    }
+    float u = (1.0f - s) / f;
+    return 1.0f - 0.5f * k * f * u * u;
+}
+
 inline uint hash2i(int x, int y) {
     uint h = uint(x) * 374761393u + uint(y) * 668265263u;
     h = (h ^ (h >> 13u)) * 1274126177u;
@@ -357,8 +396,8 @@ inline float valueNoise2D(float x, float y) {
     int iy = int(fy);
     float tx = x - fx;
     float ty = y - fy;
-    float ux = tx * tx * (3.0f - 2.0f * tx);
-    float uy = ty * ty * (3.0f - 2.0f * ty);
+    float ux = tx * tx * tx * (tx * (tx * 6.0f - 15.0f) + 10.0f);
+    float uy = ty * ty * ty * (ty * (ty * 6.0f - 15.0f) + 10.0f);
 
     const float invMax = 1.0f / 4294967295.0f;
     float v00 = float(hash2i(ix, iy)) * invMax;
@@ -371,39 +410,239 @@ inline float valueNoise2D(float x, float y) {
     return a + (b - a) * uy;
 }
 
-inline float fbmCrinkle(float u, float v) {
-    float sum = 0.0f;
-    float amp = 0.5f;
-    float freq = 140.0f;
-    float norm = 0.0f;
-    for (int oct = 0; oct < 5; ++oct) {
-        sum += amp * valueNoise2D(u * freq + 17.3f * float(oct),
-                                  v * freq + 31.7f * float(oct));
-        norm += amp;
-        freq *= 2.03f;
-        amp *= 0.5f;
+inline float evalWrinkleHeight(float u, float v, float scaleRef) {
+    float coarse = 0.0f;
+    float coarseNorm = 0.0f;
+    {
+        const float kCoarseFreq[2] = {28.0f, 57.0f};
+        const float kCoarseAmp[2]  = {0.65f, 0.35f};
+        const float kCosR[2]       = {0.96592583f, 0.73135370f};
+        const float kSinR[2]       = {0.25881905f, 0.68199836f};
+        for (int i = 0; i < 2; ++i) {
+            float f = kCoarseFreq[i];
+            float fade = smoothstep(1.6f, 3.4f, scaleRef / f);
+            if (fade > 1e-4f) {
+                float ru = u * kCosR[i] - v * kSinR[i];
+                float rv = u * kSinR[i] + v * kCosR[i];
+                float n = valueNoise2D(ru * f + 7.3f * float(i),
+                                       rv * f + 19.1f * float(i));
+                coarse += (n - 0.5f) * kCoarseAmp[i] * fade;
+                coarseNorm += kCoarseAmp[i] * fade;
+            }
+        }
+        if (coarseNorm > 1e-4f) coarse /= coarseNorm;
     }
-    return sum / norm;
+
+    float fine = 0.0f;
+    float fineNorm = 0.0f;
+    {
+        const float kFineFreq[3] = {165.0f, 335.0f, 680.0f};
+        const float kFineAmp[3]  = {0.52f, 0.32f, 0.16f};
+        const float kCosR[3]     = {0.92050485f, 0.79863551f, 0.32556815f};
+        const float kSinR[3]     = {0.39073113f, 0.60181502f, 0.94551858f};
+        for (int i = 0; i < 3; ++i) {
+            float f = kFineFreq[i];
+            float fade = smoothstep(1.6f, 3.4f, scaleRef / f);
+            if (fade > 1e-4f) {
+                float ru = u * kCosR[i] - v * kSinR[i];
+                float rv = u * kSinR[i] + v * kCosR[i];
+                float n = valueNoise2D(ru * f + 31.7f * float(i + 1),
+                                       rv * f + 53.9f * float(i + 1));
+                float dn = n - 0.5f;
+                float ridged = 1.0f - 2.0f * sqrt(dn * dn + 0.008f);
+                fine += (ridged - 0.44f) * kFineAmp[i] * fade;
+                fineNorm += kFineAmp[i] * fade;
+            }
+        }
+        if (fineNorm > 1e-4f) fine /= fineNorm;
+    }
+
+    return 0.18f * coarse + 0.82f * fine;
 }
 
-inline float blendOverlayScalar(float bg, float fg) {
-    return (bg < 0.5f) ? (2.0f * bg * fg) : (1.0f - 2.0f * (1.0f - bg) * (1.0f - fg));
+inline float2 fetchLabelTexel(texture2d<float, access::read> labelTex, int w, int h, int x, int y) {
+    if (x < 0 || y < 0 || x >= w || y >= h) return float2(0.0f);
+    return labelTex.read(uint2(x, y)).xy;
 }
 
-inline float3 blendNormal(float3 bg, float3 fg, float alpha) {
-    return mix(bg, fg, clamp(alpha, 0.0f, 1.0f));
+inline float2 sampleLabelRG(texture2d<float, access::read> labelTex,
+                            constant MetalUniforms& u,
+                            float lx,
+                            float ly) {
+    if (u.frameHasLabel == 0) return float2(0.0f);
+    int w = u.frameLabelWidth;
+    int h = u.frameLabelHeight;
+    if (lx < -1.0f || ly < -1.0f || lx > float(w) + 1.0f || ly > float(h) + 1.0f) {
+        return float2(0.0f);
+    }
+    float fx = lx - 0.5f;
+    float fy = ly - 0.5f;
+    float fxf = floor(fx);
+    float fyf = floor(fy);
+    float tx = fx - fxf;
+    float ty = fy - fyf;
+    int ix = int(fxf);
+    int iy = int(fyf);
+
+    float2 c00 = fetchLabelTexel(labelTex, w, h, ix,     iy);
+    float2 c10 = fetchLabelTexel(labelTex, w, h, ix + 1, iy);
+    float2 c01 = fetchLabelTexel(labelTex, w, h, ix,     iy + 1);
+    float2 c11 = fetchLabelTexel(labelTex, w, h, ix + 1, iy + 1);
+
+    float w00 = (1.0f - tx) * (1.0f - ty);
+    float w10 = tx * (1.0f - ty);
+    float w01 = (1.0f - tx) * ty;
+    float w11 = tx * ty;
+    return w00 * c00 + w10 * c10 + w01 * c01 + w11 * c11;
 }
 
-inline float3 blendScreen(float3 bg, float3 fg, float alpha) {
-    float3 scr = float3(1.0f) - (float3(1.0f) - bg) * (float3(1.0f) - fg);
-    return mix(bg, scr, clamp(alpha, 0.0f, 1.0f));
+struct BezelHeightSampleGPU {
+    float h;
+    float hBase;
+    float tOut;
+    float tIn;
+    float headMask;
+    float csRingMask;
+    float slotMask;
+    float labelCov;
+    float flatMask;
+    float microNoise;
+};
+
+inline BezelHeightSampleGPU evalBezelHeight(constant MetalUniforms& u,
+                                            texture2d<float, access::read> labelTex,
+                                            float px,
+                                            float py) {
+    BezelHeightSampleGPU out;
+    out.h = 0.0f;
+    out.hBase = 0.0f;
+    out.tOut = 0.0f;
+    out.tIn = 0.0f;
+    out.headMask = 0.0f;
+    out.csRingMask = 0.0f;
+    out.slotMask = 0.0f;
+    out.labelCov = 0.0f;
+    out.flatMask = 0.0f;
+    out.microNoise = 0.0f;
+
+    float dOuter = sdRoundedBox(px, py, u.frameOuterCx, u.frameOuterCy, u.frameOuterW, u.frameOuterH, u.frameOuterR);
+    float dWin   = sdRoundedBox(px, py, u.frameCx, u.frameCy, u.frameWinW, u.frameWinH, u.frameWinR);
+
+    float outerChamferW = max(1.25f, 1.25f * u.frameBevelPx);
+    float innerChamferW = max(1.0f,  1.00f * u.frameBevelPx);
+    out.tOut = clamp(-dOuter / outerChamferW, 0.0f, 1.0f);
+    out.tIn  = clamp(dWin / innerChamferW, 0.0f, 1.0f);
+
+    float filletOut = clamp(1.45f / outerChamferW, 0.08f, 0.28f);
+    float filletIn  = clamp(1.35f / innerChamferW, 0.08f, 0.28f);
+    float hOut = filletedChamfer(out.tOut, filletOut);
+    float hIn  = filletedChamfer(out.tIn,  filletIn);
+    out.hBase = min(hOut, hIn);
+
+    float h = out.hBase;
+
+    if (u.frameShowScrews != 0 && u.frameScrewDiamPx > 1.0f) {
+        float R = 0.5f * u.frameScrewDiamPx;
+        float csR = R * 1.18f;
+        float cullR2 = (csR + 2.5f) * (csR + 2.5f);
+        float slotWall = max(1.1f, R * 0.06f);
+
+        for (int i = 0; i < 4; ++i) {
+            float dx = px - u.frameScrewX[i];
+            float dy = py - u.frameScrewY[i];
+            float r2 = dx * dx + dy * dy;
+            if (r2 > cullR2) continue;
+
+            float r = sqrt(r2);
+            float csWell = 1.0f - smoothstep(R * 0.98f, csR, r);
+            h -= 0.34f * csWell;
+
+            float csRing = smoothstep(R * 0.88f, R * 1.00f, r) * (1.0f - smoothstep(R * 1.03f, csR, r));
+            out.csRingMask = max(out.csRingMask, csRing);
+
+            if (r <= R + 1.5f) {
+                float hM = sdfMask(r - R, 0.75f);
+                if (hM > 1e-4f) {
+                    float rn = clamp(r / max(1.0f, R), 0.0f, 1.0f);
+                    float dome = pow(max(0.0f, 1.0f - rn * rn), 0.58f);
+                    float hScrew = out.hBase - 0.32f + 0.68f * dome;
+
+                    float dSlot = sdRotatedBox(px, py, u.frameScrewX[i], u.frameScrewY[i],
+                                               R * 1.04f, R * 0.145f, kScrewCos[i], kScrewSin[i]);
+                    float slotCarve = 1.0f - smoothstep(-slotWall, slotWall * 0.45f, dSlot);
+                    hScrew -= 0.48f * slotCarve;
+
+                    h = mix(h, hScrew, hM);
+                    out.headMask = max(out.headMask, hM);
+                    out.slotMask = max(out.slotMask, slotCarve * hM);
+                }
+            }
+        }
+    }
+
+    out.flatMask = smoothstep(0.30f, 0.75f, out.hBase) * (1.0f - out.headMask);
+    if (u.frameHasLabel != 0) {
+        float2 rg = sampleLabelRG(labelTex, u, px - u.frameLabelOriginX, py - u.frameLabelOriginY);
+        out.labelCov = rg.x;
+        float bevH = rg.y;
+        if (bevH > 1e-5f && out.flatMask > 1e-4f) {
+            float d = clamp(u.frameLabelDepth, 0.0f, 2.0f);
+            float hScale = -0.34f * d;
+            if (u.frameLabelAppearance == 1) {
+                hScale = -0.22f * d;
+            } else if (u.frameLabelAppearance == 2) {
+                hScale = +0.30f * d;
+            } else if (u.frameLabelAppearance == 3) {
+                hScale = +0.095f * d;
+            }
+            h += hScale * bevH * out.flatMask;
+        }
+    }
+
+    if (u.frameCrinkleAmount > 1e-4f) {
+        float invScale = 1.0f / max(1.0f, u.frameScaleRef);
+        float nu = (px - u.frameOuterCx) * invScale;
+        float nv = (py - u.frameOuterCy) * invScale;
+        out.microNoise = evalWrinkleHeight(nu, nv, u.frameScaleRef);
+
+        float supp = 1.0f - out.headMask;
+        if (out.labelCov > 1e-4f) {
+            float lblSupp = 0.55f;
+            if (u.frameLabelAppearance == 2) {
+                lblSupp = 0.15f;
+            } else if (u.frameLabelAppearance == 3) {
+                lblSupp = 0.74f;
+            }
+            supp *= (1.0f - lblSupp * out.labelCov);
+        }
+        h += out.microNoise * (0.14f * clamp(u.frameCrinkleAmount, 0.0f, 1.0f)) * supp;
+    }
+
+    out.h = h;
+    return out;
 }
 
-inline float3 blendOverlay(float3 bg, float3 fg, float alpha) {
-    float3 ov = float3(blendOverlayScalar(bg.x, fg.x),
-                       blendOverlayScalar(bg.y, fg.y),
-                       blendOverlayScalar(bg.z, fg.z));
-    return mix(bg, ov, clamp(alpha, 0.0f, 1.0f));
+inline float3 sampleStudioEnv(float rx, float ry, float softness) {
+    float upGrad = clamp(ry * 0.5f + 0.5f, 0.0f, 1.0f);
+    float3 env = float3(
+        0.085f + 0.055f * upGrad,
+        0.095f + 0.060f * upGrad,
+        0.115f + 0.070f * upGrad
+    );
+
+    float d1 = sdRoundedBox(rx, ry, -0.48f,  0.52f, 0.68f, 0.52f, 0.12f);
+    env += float3(1.48f, 1.44f, 1.38f) * (1.0f - smoothstep(-softness * 0.35f, softness, d1));
+
+    float d2 = sdRoundedBox(rx, ry,  0.06f,  0.88f, 1.24f, 0.28f, 0.08f);
+    env += float3(1.26f, 1.28f, 1.32f) * (1.0f - smoothstep(-softness * 0.35f, softness, d2));
+
+    float d3 = sdRoundedBox(rx, ry, -0.88f, -0.05f, 0.36f, 1.04f, 0.08f);
+    env += float3(0.68f, 0.71f, 0.76f) * (1.0f - smoothstep(-softness * 0.35f, softness, d3));
+
+    float d4 = sdRoundedBox(rx, ry,  0.64f, -0.58f, 0.64f, 0.48f, 0.12f);
+    env += float3(0.52f, 0.66f, 0.90f) * (1.0f - smoothstep(-softness * 0.35f, softness, d4));
+
+    return env;
 }
 
 inline float3 displayRgbToWorkingLinear(float3 disp, int cs) {
@@ -427,6 +666,8 @@ struct MetalFrameSampleGPU {
     float winMask;
     float innerShadowFactor;
     float cavityAlpha;
+    float3 glassGlareRgb;
+    float glassGlareAlpha;
     float3 pointerRgb;
     float pointerAlpha;
     float3 bezelRgb;
@@ -439,24 +680,29 @@ inline float evalWindowMask(constant MetalUniforms& u, float pxCenter, float pyC
     return sdfMask(dWin, 0.75f);
 }
 
-inline MetalFrameSampleGPU evalMetalFrame(constant MetalUniforms& u, float pxCenter, float pyCenter) {
+inline MetalFrameSampleGPU evalMetalFrame(constant MetalUniforms& u,
+                                          texture2d<float, access::read> labelTex,
+                                          float pxCenter,
+                                          float pyCenter) {
     MetalFrameSampleGPU s;
     s.winMask = 0.0f;
     s.innerShadowFactor = 1.0f;
     s.cavityAlpha = 0.0f;
+    s.glassGlareRgb = float3(0.0f);
+    s.glassGlareAlpha = 0.0f;
     s.pointerRgb = float3(0.0f);
     s.pointerAlpha = 0.0f;
     s.bezelRgb = float3(0.0f);
     s.bezelAlpha = 0.0f;
     s.dropShadowAlpha = 0.0f;
 
-    if (fabs(pxCenter - u.frameCx) > u.frameBoundHalfW ||
-        fabs(pyCenter - u.frameCy) > u.frameBoundHalfH) {
+    if (fabs(pxCenter - u.frameOuterCx) > u.frameBoundHalfW ||
+        fabs(pyCenter - u.frameOuterCy) > u.frameBoundHalfH) {
         return s;
     }
 
-    float dWin = sdRoundedBox(pxCenter, pyCenter, u.frameCx, u.frameCy, u.frameWinW, u.frameWinH, u.frameWinR);
-    float dOuter = sdRoundedBox(pxCenter, pyCenter, u.frameCx, u.frameCy, u.frameOuterW, u.frameOuterH, u.frameOuterR);
+    float dWin   = sdRoundedBox(pxCenter, pyCenter, u.frameCx, u.frameCy, u.frameWinW, u.frameWinH, u.frameWinR);
+    float dOuter = sdRoundedBox(pxCenter, pyCenter, u.frameOuterCx, u.frameOuterCy, u.frameOuterW, u.frameOuterH, u.frameOuterR);
 
     s.winMask = sdfMask(dWin, 0.75f);
     float outerMask = sdfMask(dOuter, 0.75f);
@@ -474,6 +720,19 @@ inline MetalFrameSampleGPU evalMetalFrame(constant MetalUniforms& u, float pxCen
         s.innerShadowFactor = 1.0f - clamp(u.frameInnerShadow, 0.0f, 1.0f) * isMask * s.winMask;
     }
 
+    if (s.winMask > 1e-4f && u.frameGlassGlare > 1e-4f) {
+        float wx = (pxCenter - u.frameCx) / max(1.0f, u.frameWinW);
+        float wy = (pyCenter - u.frameCy) / max(1.0f, u.frameWinH);
+        float diag = wx * 0.56f + wy * 0.83f;
+        float band1 = smoothstep(0.02f, 0.22f, diag) * (1.0f - smoothstep(0.28f, 0.52f, diag));
+        float band2 = 0.45f * smoothstep(-0.24f, -0.10f, diag) * (1.0f - smoothstep(-0.04f, 0.08f, diag));
+        float topFade = smoothstep(-0.48f, 0.45f, wy);
+        float topLip = 0.55f * smoothstep(0.42f, 0.495f, wy) * (1.0f - smoothstep(0.495f, 0.505f, wy));
+        float pattern = clamp((band1 + band2) * (0.28f + 0.72f * topFade) + topLip, 0.0f, 1.0f);
+        s.glassGlareAlpha = clamp(pattern * clamp(u.frameGlassGlare, 0.0f, 1.0f) * 0.085f, 0.0f, 1.0f) * s.winMask;
+        s.glassGlareRgb = float3(0.86f, 0.90f, 0.96f);
+    }
+
     if (u.frameShowPointers != 0 && s.winMask > 1e-4f && u.framePointerSizePx > 0.5f) {
         const float kCos45 = 0.70710678f;
         float halfP = 0.5f * u.framePointerSizePx;
@@ -484,8 +743,8 @@ inline MetalFrameSampleGPU evalMetalFrame(constant MetalUniforms& u, float pxCen
     }
 
     if (u.frameOuterShadow > 1e-4f && outerMask < 1.0f - 1e-4f) {
-        float dsCx = u.frameCx + 0.008f * u.frameScaleRef;
-        float dsCy = u.frameCy - 0.012f * u.frameScaleRef;
+        float dsCx = u.frameOuterCx + 0.008f * u.frameScaleRef;
+        float dsCy = u.frameOuterCy - 0.012f * u.frameScaleRef;
         float dsSoft = max(1.0f, 0.022f * u.frameScaleRef);
         float dDS = sdRoundedBox(pxCenter, pyCenter, dsCx, dsCy, u.frameOuterW, u.frameOuterH, u.frameOuterR);
         float dsFull = sdfMask(dDS, dsSoft);
@@ -495,105 +754,118 @@ inline MetalFrameSampleGPU evalMetalFrame(constant MetalUniforms& u, float pxCen
 
     s.bezelAlpha = bezelRingMask * bezelOpacity;
     if (s.bezelAlpha > 1e-4f) {
-        float3 whiteBg = float3(0.92f, 0.94f, 0.96f);
-        float3 blackBg = float3(0.02f, 0.02f, 0.025f);
-        float3 col = clamp(float3(u.frameMetalR, u.frameMetalG, u.frameMetalB), 0.0f, 1.0f);
+        BezelHeightSampleGPU hc = evalBezelHeight(u, labelTex, pxCenter, pyCenter);
+        BezelHeightSampleGPU hl = evalBezelHeight(u, labelTex, pxCenter - 1.0f, pyCenter);
+        BezelHeightSampleGPU hr = evalBezelHeight(u, labelTex, pxCenter + 1.0f, pyCenter);
+        BezelHeightSampleGPU hd = evalBezelHeight(u, labelTex, pxCenter, pyCenter - 1.0f);
+        BezelHeightSampleGPU hu = evalBezelHeight(u, labelTex, pxCenter, pyCenter + 1.0f);
 
-        if (u.frameCrinkleAmount > 1e-4f) {
-            float nu = (pxCenter - u.frameCx) / max(1.0f, u.frameScaleRef);
-            float nv = (pyCenter - u.frameCy) / max(1.0f, u.frameScaleRef);
-            float nVal = fbmCrinkle(nu, nv);
-            float shaped = clamp(0.5f + (nVal - 0.5f) * 1.25f * 0.64f, 0.34f, 0.66f);
-            col = blendOverlay(col, float3(shaped), clamp(u.frameCrinkleAmount, 0.0f, 1.0f));
-        }
+        float outerChamferW = max(1.25f, 1.25f * u.frameBevelPx);
+        float innerChamferW = max(1.0f,  1.00f * u.frameBevelPx);
 
-        float dOutHiSub = sdRoundedBox(pxCenter, pyCenter,
-                                       u.frameCx + u.frameBevelPx * 0.72f,
-                                       u.frameCy - u.frameBevelPx * 0.85f,
-                                       u.frameOuterW, u.frameOuterH, u.frameOuterR);
-        float outHiMask = clamp(outerMask - sdfMask(dOutHiSub, u.frameBevelPx * 0.26f), 0.0f, 1.0f);
-        col = blendScreen(col, whiteBg, outHiMask * clamp(u.frameBevelHighlight, 0.0f, 1.0f) * 0.65f);
+        float gx = 0.5f * (hr.h - hl.h);
+        float gy = 0.5f * (hu.h - hd.h);
+        float3 N = normalize(float3(-gx * outerChamferW, -gy * outerChamferW, 1.0f));
 
-        float dOutShSub = sdRoundedBox(pxCenter, pyCenter,
-                                       u.frameCx - u.frameBevelPx * 0.78f,
-                                       u.frameCy + u.frameBevelPx * 0.92f,
-                                       u.frameOuterW, u.frameOuterH, u.frameOuterR);
-        float outShMask = clamp(outerMask - sdfMask(dOutShSub, u.frameBevelPx * 0.32f), 0.0f, 1.0f);
-        col = blendNormal(col, blackBg, outShMask * clamp(u.frameBevelShadow, 0.0f, 1.0f) * 0.78f);
+        float rx = 2.0f * N.z * N.x;
+        float ry = 2.0f * N.z * N.y;
 
-        float inRimW = u.frameWinW + 2.0f * u.frameBevelPx * 1.15f;
-        float inRimH = u.frameWinH + 2.0f * u.frameBevelPx * 1.15f;
-        float inRimR = u.frameOuterR * 0.35f;
-        float inRimOuter = sdfMask(sdRoundedBox(pxCenter, pyCenter, u.frameCx, u.frameCy, inRimW, inRimH, inRimR),
-                                   u.frameBevelPx * 0.18f);
+        float3 envRough = sampleStudioEnv(rx, ry, 0.46f);
+        float3 envSatin = sampleStudioEnv(rx, ry, 0.16f);
 
-        float inSubW = u.frameWinW + u.frameBevelPx * 0.5f;
-        float inSubH = u.frameWinH + u.frameBevelPx * 0.5f;
-        float inSubR = u.frameOuterR * 0.30f;
+        const float3 kKey = float3(-0.4782f,  0.5778f, 0.6575f);
+        const float3 kRim = float3( 0.5504f, -0.5204f, 0.6505f);
+        float ndotlKey = dot(N, kKey);
+        float ndotlRim = max(0.0f, dot(N, kRim));
+        float diffKey  = clamp((ndotlKey + 0.18f) / 1.18f, 0.0f, 1.0f);
 
-        float dInHiSub = sdRoundedBox(pxCenter, pyCenter,
-                                      u.frameCx - u.frameBevelPx * 0.65f,
-                                      u.frameCy + u.frameBevelPx * 0.75f,
-                                      inSubW, inSubH, inSubR);
-        float inHiMask = clamp(inRimOuter - sdfMask(dInHiSub, u.frameBevelPx * 0.25f), 0.0f, 1.0f);
-        col = blendScreen(col, whiteBg, inHiMask * clamp(u.frameBevelHighlight, 0.0f, 1.0f) * 0.80f);
+        float hi = clamp(u.frameBevelHighlight, 0.0f, 1.0f);
+        float sh = clamp(u.frameBevelShadow, 0.0f, 1.0f);
+        float fresnel = pow(clamp(1.0f - N.z, 0.0f, 1.0f), 4.0f);
 
-        float dInShSub = sdRoundedBox(pxCenter, pyCenter,
-                                      u.frameCx + u.frameBevelPx * 0.65f,
-                                      u.frameCy - u.frameBevelPx * 0.75f,
-                                      inSubW, inSubH, inSubR);
-        float inShMask = clamp(inRimOuter - sdfMask(dInShSub, u.frameBevelPx * 0.25f), 0.0f, 1.0f);
-        col = blendNormal(col, blackBg, inShMask * clamp(u.frameBevelShadow, 0.0f, 1.0f) * 0.88f);
+        float ambTerm = 0.16f + 0.34f * (1.0f - sh);
+        float difTerm = (0.86f * diffKey + 0.16f * ndotlRim) * (0.35f + 0.78f * sh);
+        float totalDiff = ambTerm + difTerm;
 
-        if (u.frameShowScrews != 0 && u.frameScrewDiamPx > 1.0f) {
-            float sxOff = 0.5f * u.frameWinW + 0.5f * u.framePadXPx;
-            float syOff = 0.5f * u.frameWinH + 0.5f * u.framePadYPx;
-            float R = 0.5f * u.frameScrewDiamPx;
-            float ringSoft = max(0.5f, u.frameScrewDiamPx * 0.09f);
-            float glintSoft = max(0.5f, u.frameScrewDiamPx * 0.14f);
+        float poreTone = 1.0f + hc.microNoise * (0.16f * clamp(u.frameCrinkleAmount, 0.0f, 1.0f));
+        float3 albedo = clamp(float3(u.frameMetalR, u.frameMetalG, u.frameMetalB) * poreTone, 0.0f, 1.0f);
 
-            float scX[4]  = {u.frameCx - sxOff, u.frameCx + sxOff, u.frameCx - sxOff, u.frameCx + sxOff};
-            float scY[4]  = {u.frameCy + syOff, u.frameCy + syOff, u.frameCy - syOff, u.frameCy - syOff};
-            float cosA[4] = {0.92718385f,  0.82903757f, 0.66913061f,  0.96592583f};
-            float sinA[4] = {0.37460659f, -0.55919290f, 0.74314483f, -0.25881905f};
-
-            float ringMask = 0.0f;
-            float headMask = 0.0f;
-            float glintMask = 0.0f;
-            float slotMask = 0.0f;
-
-            for (int i = 0; i < 4; ++i) {
-                float dRing = sdCircle(pxCenter, pyCenter,
-                                       scX[i] + u.frameScrewDiamPx * 0.06f,
-                                       scY[i] - u.frameScrewDiamPx * 0.06f,
-                                       R * 1.24f);
-                ringMask = max(ringMask, sdfMask(dRing, ringSoft));
-
-                float dHead = sdCircle(pxCenter, pyCenter, scX[i], scY[i], R);
-                float hM = sdfMask(dHead, 0.65f);
-                headMask = max(headMask, hM);
-
-                float dGlint = sdCircle(pxCenter, pyCenter,
-                                        scX[i] - u.frameScrewDiamPx * 0.14f,
-                                        scY[i] + u.frameScrewDiamPx * 0.15f,
-                                        R * 0.52f);
-                glintMask = max(glintMask, sdfMask(dGlint, glintSoft) * hM);
-
-                float dSlot = sdRotatedBox(pxCenter, pyCenter, scX[i], scY[i],
-                                           u.frameScrewDiamPx * 0.52f,
-                                           u.frameScrewDiamPx * 0.065f,
-                                           cosA[i], sinA[i]);
-                slotMask = max(slotMask, sdfMask(dSlot, 0.6f) * hM);
+        float wearMix = 0.0f;
+        if (u.frameEdgeWear > 1e-4f) {
+            float invScale = 1.0f / max(1.0f, u.frameScaleRef);
+            float nu = (pxCenter - u.frameOuterCx) * invScale;
+            float nv = (pyCenter - u.frameOuterCy) * invScale;
+            float dOutRidge = fabs(dOuter + outerChamferW * 0.90f);
+            float dInRidge  = fabs(dWin   - innerChamferW * 0.90f);
+            float ridgeOut = 1.0f - smoothstep(0.0f, max(1.8f, outerChamferW * 0.22f), dOutRidge);
+            float ridgeIn  = 1.0f - smoothstep(0.0f, max(1.6f, innerChamferW * 0.24f), dInRidge);
+            float ridge = max(ridgeOut, ridgeIn);
+            if (ridge > 1e-4f) {
+                float n1 = valueNoise2D(nu * 68.0f + 11.3f, nv * 68.0f - 7.1f);
+                float n2 = valueNoise2D(nu * 190.0f + 3.7f, nv * 190.0f + 29.1f);
+                float breakup = clamp(0.22f + 0.78f * n1 * (0.45f + 0.55f * n2), 0.0f, 1.0f);
+                wearMix = clamp(ridge * breakup * clamp(u.frameEdgeWear, 0.0f, 1.0f) * 1.45f, 0.0f, 1.0f) * (1.0f - hc.headMask);
             }
-
-            float3 steelBg = float3(0.48f, 0.49f, 0.51f);
-            col = blendNormal(col, blackBg, ringMask * 0.78f);
-            col = blendNormal(col, steelBg, headMask);
-            col = blendScreen(col, whiteBg, glintMask * 0.55f);
-            col = blendNormal(col, blackBg, slotMask * 0.88f);
+            if (u.frameLabelAppearance == 2 && hc.labelCov > 1e-4f) {
+                float embWear = hc.labelCov * clamp(u.frameEdgeWear, 0.0f, 1.0f) * 0.45f * hc.flatMask;
+                wearMix = max(wearMix, embWear);
+            }
         }
 
-        s.bezelRgb = col;
+        float specRoughW = (0.22f + 0.14f * fresnel) * hi;
+        float specSatinW = 0.0f;
+        float metallicTint = 0.15f;
+
+        if (wearMix > 1e-4f) {
+            albedo = mix(albedo, float3(0.70f, 0.72f, 0.76f), wearMix);
+            specRoughW = mix(specRoughW, 0.08f * hi, wearMix);
+            specSatinW = max(specSatinW, (0.48f + 0.20f * fresnel) * hi * wearMix);
+            metallicTint = mix(metallicTint, 0.80f, wearMix);
+        }
+
+        if (hc.headMask > 1e-4f) {
+            albedo = mix(albedo, float3(0.44f, 0.46f, 0.50f), hc.headMask);
+            specRoughW = mix(specRoughW, 0.05f * hi, hc.headMask);
+            specSatinW = mix(specSatinW, (0.36f + 0.16f * fresnel) * hi, hc.headMask);
+            metallicTint = mix(metallicTint, 0.85f, hc.headMask);
+        }
+
+        if (hc.labelCov > 1e-4f && hc.flatMask > 1e-4f) {
+            float3 lblCol = clamp(float3(u.frameLabelColorR, u.frameLabelColorG, u.frameLabelColorB), 0.0f, 1.0f);
+            if (u.frameLabelAppearance == 1) {
+                float pA = hc.labelCov * 0.88f * hc.flatMask;
+                albedo = mix(albedo, lblCol, pA);
+                specRoughW = mix(specRoughW, 0.12f * hi, pA);
+                specSatinW = mix(specSatinW, 0.14f * hi, pA);
+                metallicTint = mix(metallicTint, 0.05f, pA);
+            } else if (u.frameLabelAppearance == 3) {
+                float pA = hc.labelCov * 0.94f * hc.flatMask;
+                albedo = mix(albedo, lblCol, pA);
+                specRoughW = mix(specRoughW, 0.06f * hi, pA);
+                specSatinW = mix(specSatinW, (0.34f + 0.16f * fresnel) * hi, pA);
+                metallicTint = mix(metallicTint, 0.04f, pA);
+            }
+        }
+
+        float3 specTint = mix(float3(1.0f), clamp(albedo * 1.35f, 0.35f, 1.0f), metallicTint);
+        float3 col = albedo * totalDiff + (envRough * specRoughW + envSatin * specSatinW) * specTint;
+
+        float inLipAO = (1.0f - smoothstep(0.0f, innerChamferW * 0.65f, max(0.0f, dWin))) * 0.42f * sh;
+        float csAO    = hc.csRingMask * 0.62f * sh;
+        float slotAO  = hc.slotMask * 0.84f * sh;
+        float lblAO = 0.0f;
+        if (hc.labelCov > 1e-4f && hc.flatMask > 1e-4f) {
+            float dClamped = clamp(u.frameLabelDepth, 0.0f, 1.0f);
+            if (u.frameLabelAppearance == 0) {
+                lblAO = hc.labelCov * 0.44f * dClamped * hc.flatMask;
+            } else if (u.frameLabelAppearance == 1) {
+                lblAO = hc.labelCov * 0.14f * dClamped * hc.flatMask;
+            }
+        }
+        float ao = clamp(1.0f - min(0.90f, inLipAO + csAO + slotAO + lblAO), 0.0f, 1.0f);
+        float3 lit = max(col * ao, float3(0.0f));
+        float3 over = max(lit - float3(0.78f), float3(0.0f));
+        s.bezelRgb = select(lit, float3(0.78f) + float3(0.22f) * (over / (over + float3(0.32f))), lit > float3(0.78f));
     }
 
     return s;
@@ -608,8 +880,8 @@ inline float4 compositeWithFrame(float4 tubeLinear,
     float tubeAlpha = clamp(tubeLinear.w, 0.0f, 1.0f);
     bool hasTube = tubeAlpha > 0.0f || tubeLinear.x > 0.0f || tubeLinear.y > 0.0f || tubeLinear.z > 0.0f;
     bool hasGlow = glowLinear.x > 1e-6f || glowLinear.y > 1e-6f || glowLinear.z > 1e-6f;
-    bool hasFrame = fs.cavityAlpha > 1e-5f || fs.pointerAlpha > 1e-5f ||
-                    fs.bezelAlpha > 1e-5f || fs.dropShadowAlpha > 1e-5f;
+    bool hasFrame = fs.cavityAlpha > 1e-5f || fs.glassGlareAlpha > 1e-5f ||
+                    fs.pointerAlpha > 1e-5f || fs.bezelAlpha > 1e-5f || fs.dropShadowAlpha > 1e-5f;
 
     if (!hasTube && !hasGlow && !hasFrame) {
         return compositeOverBg ? bgEnc : float4(0.0f);
@@ -640,6 +912,13 @@ inline float4 compositeWithFrame(float4 tubeLinear,
         float invWinA = 1.0f - winA;
         fgLin = winWork + fgLin * invWinA;
         fgA = clamp(winA + fgA * invWinA, 0.0f, 1.0f);
+    }
+
+    if (fs.glassGlareAlpha > 1e-5f) {
+        float3 glareLin = displayRgbToWorkingLinear(fs.glassGlareRgb, cs);
+        float gA = fs.glassGlareAlpha;
+        fgLin += glareLin * gA;
+        fgA = clamp(fgA + gA * (1.0f - fgA), 0.0f, 1.0f);
     }
 
     if (fs.pointerAlpha > 1e-5f) {
@@ -744,6 +1023,7 @@ inline float4 synthesizeTube(texture2d_array<float, access::sample> layers,
 // Fast single-pass kernel when Glow == 0
 kernel void NixieDirectKernel(texture2d_array<float, access::sample> layers [[texture(0)]],
                               texture2d_array<float, access::sample> sepLayers [[texture(1)]],
+                              texture2d<float, access::read> labelTex [[texture(2)]],
                               const device float* srcBuf [[buffer(0)]],
                               device float* dstBuf [[buffer(1)]],
                               constant MetalUniforms& u [[buffer(2)]],
@@ -759,7 +1039,7 @@ kernel void NixieDirectKernel(texture2d_array<float, access::sample> layers [[te
     }
     float4 out;
     if (u.frameEnabled != 0) {
-        MetalFrameSampleGPU fs = evalMetalFrame(u, pxCenter, pyCenter);
+        MetalFrameSampleGPU fs = evalMetalFrame(u, labelTex, pxCenter, pyCenter);
         tube *= fs.winMask;
         out = compositeWithFrame(tube, float3(0.0f), bg, u.compositeOverBg != 0 && u.hasSrcBuf != 0, u.colorSpace, fs);
     } else {
@@ -843,6 +1123,7 @@ kernel void NixieBloomBlurVKernel(texture2d<float, access::read> inTex [[texture
 // Glow Pass 4: Upsample glow + color transform + premultiplied Over composite
 kernel void NixieCompositeGlowKernel(texture2d<float, access::read> linearTex [[texture(0)]],
                                      texture2d<float, access::sample> glowTex [[texture(1)]],
+                                     texture2d<float, access::read> labelTex [[texture(2)]],
                                      const device float* srcBuf [[buffer(0)]],
                                      device float* dstBuf [[buffer(1)]],
                                      constant MetalUniforms& u [[buffer(2)]],
@@ -860,7 +1141,7 @@ kernel void NixieCompositeGlowKernel(texture2d<float, access::read> linearTex [[
     }
     float4 out;
     if (u.frameEnabled != 0) {
-        MetalFrameSampleGPU fs = evalMetalFrame(u, float(id.x) + 0.5f, float(id.y) + 0.5f);
+        MetalFrameSampleGPU fs = evalMetalFrame(u, labelTex, float(id.x) + 0.5f, float(id.y) + 0.5f);
         out = compositeWithFrame(tube, glow, bg, u.compositeOverBg != 0 && u.hasSrcBuf != 0, u.colorSpace, fs);
     } else {
         out = transformAndComposite(tube, glow, bg, u.compositeOverBg != 0 && u.hasSrcBuf != 0, u.colorSpace);
@@ -886,9 +1167,14 @@ struct DeviceContext {
     DevicePipelines pipelines;
     std::unordered_map<std::string, id<MTLTexture>> assetTextures;
     std::unordered_map<std::string, id<MTLTexture>> sepTextures;
+    std::unordered_map<uint64_t, id<MTLTexture>> labelTextures;
+    std::deque<uint64_t> labelTextureOrder;
     id<MTLTexture> dummySepTex = nil;
+    id<MTLTexture> dummyLabelTex = nil;
     id<MTLBuffer> dummySrcBuf = nil;
 };
+
+constexpr size_t kMaxCachedMetalLabelTextures = 32;
 
 std::mutex& metalMutex() {
     static std::mutex m;
@@ -950,9 +1236,24 @@ bool ensurePipelines(id<MTLDevice> device, DeviceContext& ctx) {
     ctx.dummySepTex = [device newTextureWithDescriptor:dsep];
     [dsep release];
 
+    MTLTextureDescriptor* dlbl = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRG32Float
+                                                                                    width:1
+                                                                                   height:1
+                                                                                mipmapped:NO];
+    dlbl.usage = MTLTextureUsageShaderRead;
+    dlbl.storageMode = MTLStorageModeShared;
+    ctx.dummyLabelTex = [device newTextureWithDescriptor:dlbl];
+    if (ctx.dummyLabelTex) {
+        const float zeros[2] = {0.0f, 0.0f};
+        [ctx.dummyLabelTex replaceRegion:MTLRegionMake2D(0, 0, 1, 1)
+                             mipmapLevel:0
+                               withBytes:zeros
+                             bytesPerRow:sizeof(zeros)];
+    }
+
     return ctx.pipelines.direct && ctx.pipelines.synthesize && ctx.pipelines.bloomDown &&
            ctx.pipelines.bloomBlurH && ctx.pipelines.bloomBlurV && ctx.pipelines.compositeGlow &&
-           ctx.dummySepTex != nil;
+           ctx.dummySepTex != nil && ctx.dummyLabelTex != nil;
 }
 
 id<MTLTexture> ensureSepTexture(id<MTLDevice> device, DeviceContext& ctx, const TubeAssetSet& assets) {
@@ -1034,6 +1335,50 @@ id<MTLTexture> ensureAssetTexture(id<MTLDevice> device, DeviceContext& ctx, cons
     return tex;
 }
 
+id<MTLTexture> ensureLabelTexture(id<MTLDevice> device,
+                                  DeviceContext& ctx,
+                                  const std::shared_ptr<const LabelRaster>& raster) {
+    if (!raster || !raster->valid()) {
+        return ctx.dummyLabelTex;
+    }
+    auto it = ctx.labelTextures.find(raster->cacheId);
+    if (it != ctx.labelTextures.end()) {
+        return it->second;
+    }
+
+    MTLTextureDescriptor* desc = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRG32Float
+                                                                                    width:static_cast<NSUInteger>(raster->width)
+                                                                                   height:static_cast<NSUInteger>(raster->height)
+                                                                                mipmapped:NO];
+    desc.usage = MTLTextureUsageShaderRead;
+    desc.storageMode = MTLStorageModeShared;
+    id<MTLTexture> tex = [device newTextureWithDescriptor:desc];
+    if (!tex) {
+        fprintf(stderr, "[NixieTube] Failed to allocate label RG32Float texture (%dx%d)\n",
+                raster->width, raster->height);
+        return ctx.dummyLabelTex;
+    }
+
+    const NSUInteger bytesPerRow = static_cast<NSUInteger>(raster->width) * 2 * sizeof(float);
+    [tex replaceRegion:MTLRegionMake2D(0, 0, static_cast<NSUInteger>(raster->width), static_cast<NSUInteger>(raster->height))
+           mipmapLevel:0
+             withBytes:raster->rgData.data()
+           bytesPerRow:bytesPerRow];
+
+    ctx.labelTextures[raster->cacheId] = tex;
+    ctx.labelTextureOrder.push_back(raster->cacheId);
+    while (ctx.labelTextureOrder.size() > kMaxCachedMetalLabelTextures) {
+        const uint64_t evictId = ctx.labelTextureOrder.front();
+        ctx.labelTextureOrder.pop_front();
+        auto evIt = ctx.labelTextures.find(evictId);
+        if (evIt != ctx.labelTextures.end()) {
+            [evIt->second release];
+            ctx.labelTextures.erase(evIt);
+        }
+    }
+    return tex;
+}
+
 id<MTLTexture> makeTransientPrivateTexture(id<MTLDevice> device, int tw, int th, MTLPixelFormat fmt) {
     MTLTextureDescriptor* d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:fmt
                                                                                  width:static_cast<NSUInteger>(tw)
@@ -1078,9 +1423,13 @@ bool runMetalRender(void* pMetalCmdQ,
         const int bh = std::max(1, (params.height + 3) / 4);
         const bool useBloom = params.glowIntensity > 1e-5f;
 
+        const MetalFrameGeometry fg = computeMetalFrameGeometry(params.layout, params.frame);
+        const bool hasLabel = fg.valid && fg.labelRaster && fg.labelRaster->valid();
+
         DevicePipelines pipelines;
         id<MTLTexture> assetTex = nil;
         id<MTLTexture> sepTex = nil;
+        id<MTLTexture> labelTex = nil;
         id<MTLBuffer> dummySrc = nil;
 
         {
@@ -1090,6 +1439,9 @@ bool runMetalRender(void* pMetalCmdQ,
             assetTex = ensureAssetTexture(device, ctx, assets);
             if (!assetTex) return false;
             sepTex = ensureSepTexture(device, ctx, assets);
+            labelTex = hasLabel ? ensureLabelTexture(device, ctx, fg.labelRaster) : ctx.dummyLabelTex;
+            // Retain labelTex for the duration of this command buffer in case another thread evicts it
+            if (labelTex) [[labelTex retain] autorelease];
             pipelines = ctx.pipelines;
             dummySrc = ctx.dummySrcBuf;
         }
@@ -1113,36 +1465,52 @@ bool runMetalRender(void* pMetalCmdQ,
         u.tubeAmbient = params.tubeAmbient;
         u.glowGain = params.glowIntensity * kBloomGainScale;
 
-        const MetalFrameGeometry fg = computeMetalFrameGeometry(params.layout, params.frame);
-        u.frameEnabled       = fg.valid ? 1 : 0;
-        u.frameShowScrews    = params.frame.showScrews ? 1 : 0;
-        u.frameShowPointers  = params.frame.showPointers ? 1 : 0;
-        u.frameCx            = fg.cx;
-        u.frameCy            = fg.cy;
-        u.frameWinW          = fg.winW;
-        u.frameWinH          = fg.winH;
-        u.frameWinR          = fg.winR;
-        u.frameOuterW        = fg.outerW;
-        u.frameOuterH        = fg.outerH;
-        u.frameOuterR        = fg.outerR;
-        u.framePadXPx        = fg.padXPx;
-        u.framePadYPx        = fg.padYPx;
-        u.frameScaleRef      = fg.scaleRef;
-        u.frameBevelPx       = fg.bevelPx;
-        u.frameScrewDiamPx   = fg.screwDiamPx;
-        u.framePointerSizePx = fg.pointerSizePx;
-        u.frameBoundHalfW    = fg.boundHalfW;
-        u.frameBoundHalfH    = fg.boundHalfH;
-        u.frameMetalR        = params.frame.metalColorR;
-        u.frameMetalG        = params.frame.metalColorG;
-        u.frameMetalB        = params.frame.metalColorB;
-        u.frameBezelOpacity  = params.frame.bezelOpacity;
-        u.frameCrinkleAmount = params.frame.crinkleAmount;
-        u.frameBevelHighlight = params.frame.bevelHighlight;
-        u.frameBevelShadow   = params.frame.bevelShadow;
-        u.frameCavityOpacity = params.frame.cavityOpacity;
-        u.frameInnerShadow   = params.frame.innerShadow;
-        u.frameOuterShadow   = params.frame.outerShadow;
+        u.frameEnabled         = fg.valid ? 1 : 0;
+        u.frameShowScrews      = params.frame.showScrews ? 1 : 0;
+        u.frameShowPointers    = params.frame.showPointers ? 1 : 0;
+        u.frameHasLabel        = hasLabel ? 1 : 0;
+        u.frameLabelAppearance = static_cast<int>(params.frame.labelAppearance);
+        u.frameLabelWidth      = hasLabel ? fg.labelRaster->width : 0;
+        u.frameLabelHeight     = hasLabel ? fg.labelRaster->height : 0;
+
+        u.frameCx              = fg.cx;
+        u.frameCy              = fg.cy;
+        u.frameWinW            = fg.winW;
+        u.frameWinH            = fg.winH;
+        u.frameWinR            = fg.winR;
+        u.frameOuterCx         = fg.outerCx;
+        u.frameOuterCy         = fg.outerCy;
+        u.frameOuterW          = fg.outerW;
+        u.frameOuterH          = fg.outerH;
+        u.frameOuterR          = fg.outerR;
+        u.frameScaleRef        = fg.scaleRef;
+        u.frameBevelPx         = fg.bevelPx;
+        u.frameScrewDiamPx     = fg.screwDiamPx;
+        u.framePointerSizePx   = fg.pointerSizePx;
+        for (int i = 0; i < 4; ++i) {
+            u.frameScrewX[i] = fg.screwX[i];
+            u.frameScrewY[i] = fg.screwY[i];
+        }
+        u.frameBoundHalfW      = fg.boundHalfW;
+        u.frameBoundHalfH      = fg.boundHalfH;
+        u.frameMetalR          = params.frame.metalColorR;
+        u.frameMetalG          = params.frame.metalColorG;
+        u.frameMetalB          = params.frame.metalColorB;
+        u.frameBezelOpacity    = params.frame.bezelOpacity;
+        u.frameCrinkleAmount   = params.frame.crinkleAmount;
+        u.frameBevelHighlight  = params.frame.bevelHighlight;
+        u.frameBevelShadow     = params.frame.bevelShadow;
+        u.frameEdgeWear        = params.frame.edgeWear;
+        u.frameGlassGlare      = params.frame.glassGlare;
+        u.frameCavityOpacity   = params.frame.cavityOpacity;
+        u.frameInnerShadow     = params.frame.innerShadow;
+        u.frameOuterShadow     = params.frame.outerShadow;
+        u.frameLabelOriginX    = fg.labelOriginX;
+        u.frameLabelOriginY    = fg.labelOriginY;
+        u.frameLabelDepth      = params.frame.labelDepth;
+        u.frameLabelColorR     = params.frame.labelColorR;
+        u.frameLabelColorG     = params.frame.labelColorG;
+        u.frameLabelColorB     = params.frame.labelColorB;
 
         for (int i = 0; i < kMaxSlots; ++i) {
             u.slotKinds[i] = static_cast<int>(params.layout.slotKinds[i]);
@@ -1165,6 +1533,7 @@ bool runMetalRender(void* pMetalCmdQ,
         if (!useBloom) {
             [enc setTexture:assetTex atIndex:0];
             [enc setTexture:sepTex atIndex:1];
+            [enc setTexture:labelTex atIndex:2];
             [enc setBuffer:srcBuf offset:0 atIndex:0];
             [enc setBuffer:dstBuf offset:0 atIndex:1];
             [enc setBytes:&u length:sizeof(u) atIndex:2];
@@ -1212,6 +1581,7 @@ bool runMetalRender(void* pMetalCmdQ,
             // Pass 4: Upsample glow + color transform + composite
             [enc setTexture:linearTex atIndex:0];
             [enc setTexture:blurFinalTex atIndex:1];
+            [enc setTexture:labelTex atIndex:2];
             [enc setBuffer:srcBuf offset:0 atIndex:0];
             [enc setBuffer:dstBuf offset:0 atIndex:1];
             [enc setBytes:&u length:sizeof(u) atIndex:2];

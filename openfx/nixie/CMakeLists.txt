@@ -92,6 +92,7 @@ add_library(nixie_core STATIC
     src/TimeDateAnimator.cpp
     src/ColorTransform.cpp
     src/Layout.cpp
+    src/LabelRasterizer.mm
     src/MetalFrame.cpp
     src/CpuRenderer.cpp
     src/MetalKernel.mm
@@ -113,6 +114,8 @@ target_link_libraries(nixie_core PUBLIC
     ZLIB::ZLIB
     "-framework Metal"
     "-framework Foundation"
+    "-framework CoreGraphics"
+    "-framework CoreText"
 )
 
 # OpenFX plugin Mach-O bundle

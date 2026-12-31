@@ -96,14 +96,31 @@ constexpr const char* kParamFrameBezelOpacity     = "frameBezelOpacity";
 constexpr const char* kParamFrameCrinkle          = "frameCrinkle";
 constexpr const char* kParamFrameBevelHi          = "frameBevelHighlight";
 constexpr const char* kParamFrameBevelSh          = "frameBevelShadow";
+constexpr const char* kParamFrameEdgeWear         = "frameEdgeWear";
+constexpr const char* kParamFrameGlassGlare       = "frameGlassGlare";
 constexpr const char* kParamFrameCavityOpacity    = "frameCavityOpacity";
 constexpr const char* kParamFrameInnerShadow      = "frameInnerShadow";
 constexpr const char* kParamFrameOuterShadow      = "frameOuterShadow";
-constexpr const char* kParamFramePadX             = "framePadX";
-constexpr const char* kParamFramePadY             = "framePadY";
+constexpr const char* kParamFramePadTop           = "framePadTop";
+constexpr const char* kParamFramePadBottom        = "framePadBottom";
+constexpr const char* kParamFramePadLeft          = "framePadLeft";
+constexpr const char* kParamFramePadRight         = "framePadRight";
 constexpr const char* kParamFrameBevelWidth       = "frameBevelWidth";
 constexpr const char* kParamFrameScrewSize        = "frameScrewSize";
 constexpr const char* kParamFramePointerSize      = "framePointerSize";
+
+constexpr const char* kParamGroupFrameLabel       = "grpFrameLabel";
+constexpr const char* kParamLabelText             = "frameLabelText";
+constexpr const char* kParamLabelFont             = "frameLabelFont";
+constexpr const char* kParamLabelCustomFont       = "frameLabelCustomFont";
+constexpr const char* kParamLabelSize             = "frameLabelSize";
+constexpr const char* kParamLabelTracking         = "frameLabelTracking";
+constexpr const char* kParamLabelAnchor           = "frameLabelAnchor";
+constexpr const char* kParamLabelOffsetX          = "frameLabelOffsetX";
+constexpr const char* kParamLabelOffsetY          = "frameLabelOffsetY";
+constexpr const char* kParamLabelAppearance       = "frameLabelAppearance";
+constexpr const char* kParamLabelDepth            = "frameLabelDepth";
+constexpr const char* kParamLabelColor            = "frameLabelColor";
 
 constexpr const char* kParamGroupAssets           = "grpAssets";
 constexpr const char* kParamCustomAssets          = "customAssetFolder";
@@ -415,16 +432,33 @@ public:
         m_FrameMetalColor   = fetchRGBParam(kParamFrameMetalColor);
         m_FrameBezelOpacity = fetchDoubleParam(kParamFrameBezelOpacity);
         m_FrameCrinkle      = fetchDoubleParam(kParamFrameCrinkle);
-        m_FrameBevelHi      = fetchDoubleParam(kParamFrameBevelHi);
-        m_FrameBevelSh      = fetchDoubleParam(kParamFrameBevelSh);
+        m_FrameBevelHi       = fetchDoubleParam(kParamFrameBevelHi);
+        m_FrameBevelSh       = fetchDoubleParam(kParamFrameBevelSh);
+        m_FrameEdgeWear      = fetchDoubleParam(kParamFrameEdgeWear);
+        m_FrameGlassGlare    = fetchDoubleParam(kParamFrameGlassGlare);
         m_FrameCavityOpacity = fetchDoubleParam(kParamFrameCavityOpacity);
-        m_FrameInnerShadow  = fetchDoubleParam(kParamFrameInnerShadow);
-        m_FrameOuterShadow  = fetchDoubleParam(kParamFrameOuterShadow);
-        m_FramePadX         = fetchDoubleParam(kParamFramePadX);
-        m_FramePadY         = fetchDoubleParam(kParamFramePadY);
-        m_FrameBevelWidth   = fetchDoubleParam(kParamFrameBevelWidth);
-        m_FrameScrewSize    = fetchDoubleParam(kParamFrameScrewSize);
-        m_FramePointerSize  = fetchDoubleParam(kParamFramePointerSize);
+        m_FrameInnerShadow   = fetchDoubleParam(kParamFrameInnerShadow);
+        m_FrameOuterShadow   = fetchDoubleParam(kParamFrameOuterShadow);
+        m_FramePadTop        = fetchDoubleParam(kParamFramePadTop);
+        m_FramePadBottom     = fetchDoubleParam(kParamFramePadBottom);
+        m_FramePadLeft       = fetchDoubleParam(kParamFramePadLeft);
+        m_FramePadRight      = fetchDoubleParam(kParamFramePadRight);
+        m_FrameBevelWidth    = fetchDoubleParam(kParamFrameBevelWidth);
+        m_FrameScrewSize     = fetchDoubleParam(kParamFrameScrewSize);
+        m_FramePointerSize   = fetchDoubleParam(kParamFramePointerSize);
+
+        m_GrpFrameLabel      = fetchGroupParam(kParamGroupFrameLabel);
+        m_LabelText          = fetchStringParam(kParamLabelText);
+        m_LabelFont          = fetchChoiceParam(kParamLabelFont);
+        m_LabelCustomFont    = fetchStringParam(kParamLabelCustomFont);
+        m_LabelSize          = fetchDoubleParam(kParamLabelSize);
+        m_LabelTracking      = fetchDoubleParam(kParamLabelTracking);
+        m_LabelAnchor        = fetchChoiceParam(kParamLabelAnchor);
+        m_LabelOffsetX       = fetchDoubleParam(kParamLabelOffsetX);
+        m_LabelOffsetY       = fetchDoubleParam(kParamLabelOffsetY);
+        m_LabelAppearance    = fetchChoiceParam(kParamLabelAppearance);
+        m_LabelDepth         = fetchDoubleParam(kParamLabelDepth);
+        m_LabelColor         = fetchRGBParam(kParamLabelColor);
 
         m_CustomAssets  = fetchStringParam(kParamCustomAssets);
 
@@ -434,7 +468,9 @@ public:
     void changedParam(const OFX::InstanceChangedArgs& /*args*/, const std::string& paramName) override {
         if (paramName == kParamFrameShow ||
             paramName == kParamFrameShowScrews ||
-            paramName == kParamFrameShowPointers) {
+            paramName == kParamFrameShowPointers ||
+            paramName == kParamLabelFont ||
+            paramName == kParamLabelAppearance) {
             updateFrameVisibility();
         }
     }
@@ -595,14 +631,52 @@ public:
             rp.frame.crinkleAmount  = static_cast<float>(m_FrameCrinkle->getValueAtTime(args.time));
             rp.frame.bevelHighlight = static_cast<float>(m_FrameBevelHi->getValueAtTime(args.time));
             rp.frame.bevelShadow    = static_cast<float>(m_FrameBevelSh->getValueAtTime(args.time));
+            rp.frame.edgeWear       = static_cast<float>(m_FrameEdgeWear->getValueAtTime(args.time));
+            rp.frame.glassGlare     = static_cast<float>(m_FrameGlassGlare->getValueAtTime(args.time));
             rp.frame.cavityOpacity  = static_cast<float>(m_FrameCavityOpacity->getValueAtTime(args.time));
             rp.frame.innerShadow    = static_cast<float>(m_FrameInnerShadow->getValueAtTime(args.time));
             rp.frame.outerShadow    = static_cast<float>(m_FrameOuterShadow->getValueAtTime(args.time));
-            rp.frame.padX           = static_cast<float>(m_FramePadX->getValueAtTime(args.time));
-            rp.frame.padY           = static_cast<float>(m_FramePadY->getValueAtTime(args.time));
+            rp.frame.padTop         = static_cast<float>(m_FramePadTop->getValueAtTime(args.time));
+            rp.frame.padBottom      = static_cast<float>(m_FramePadBottom->getValueAtTime(args.time));
+            rp.frame.padLeft        = static_cast<float>(m_FramePadLeft->getValueAtTime(args.time));
+            rp.frame.padRight       = static_cast<float>(m_FramePadRight->getValueAtTime(args.time));
             rp.frame.bevelWidth     = static_cast<float>(m_FrameBevelWidth->getValueAtTime(args.time));
             rp.frame.screwSize      = static_cast<float>(m_FrameScrewSize->getValueAtTime(args.time));
             rp.frame.pointerSize    = static_cast<float>(m_FramePointerSize->getValueAtTime(args.time));
+
+            try {
+                m_LabelText->getValueAtTime(args.time, rp.frame.labelText);
+            } catch (...) {
+                rp.frame.labelText.clear();
+            }
+            if (!rp.frame.labelText.empty()) {
+                int fontIdx = 0;
+                m_LabelFont->getValueAtTime(args.time, fontIdx);
+                rp.frame.labelFontPreset = std::max(0, std::min(kNumLabelFontPresets - 1, fontIdx));
+                if (rp.frame.labelFontPreset == kLabelFontPresetCustom) {
+                    try {
+                        m_LabelCustomFont->getValueAtTime(args.time, rp.frame.labelCustomFont);
+                    } catch (...) {
+                        rp.frame.labelCustomFont.clear();
+                    }
+                }
+                rp.frame.labelSize     = static_cast<float>(m_LabelSize->getValueAtTime(args.time));
+                rp.frame.labelTracking = static_cast<float>(m_LabelTracking->getValueAtTime(args.time));
+                int anchorIdx = 0;
+                m_LabelAnchor->getValueAtTime(args.time, anchorIdx);
+                rp.frame.labelAnchor   = static_cast<LabelAnchor>(std::max(0, std::min(4, anchorIdx)));
+                rp.frame.labelOffsetX  = static_cast<float>(m_LabelOffsetX->getValueAtTime(args.time));
+                rp.frame.labelOffsetY  = static_cast<float>(m_LabelOffsetY->getValueAtTime(args.time));
+                int appIdx = 0;
+                m_LabelAppearance->getValueAtTime(args.time, appIdx);
+                rp.frame.labelAppearance = static_cast<LabelAppearance>(std::max(0, std::min(3, appIdx)));
+                rp.frame.labelDepth    = static_cast<float>(m_LabelDepth->getValueAtTime(args.time));
+                double lr = 0.90, lg = 0.87, lb = 0.78;
+                m_LabelColor->getValueAtTime(args.time, lr, lg, lb);
+                rp.frame.labelColorR   = static_cast<float>(lr);
+                rp.frame.labelColorG   = static_cast<float>(lg);
+                rp.frame.labelColorB   = static_cast<float>(lb);
+            }
         }
 
         rp.filamentBrightness = static_cast<float>(std::max(0.0, m_Brightness->getValueAtTime(args.time)));
@@ -629,6 +703,12 @@ protected:
         const bool show = m_FrameShow->getValue();
         const bool screws = show && m_FrameShowScrews->getValue();
         const bool ptrs = show && m_FrameShowPointers->getValue();
+        int fontIdx = 0;
+        m_LabelFont->getValue(fontIdx);
+        const bool customFont = show && (fontIdx == kLabelFontPresetCustom);
+        int appIdx = 0;
+        m_LabelAppearance->getValue(appIdx);
+        const bool showLabelColor = show && (appIdx == 1 || appIdx == 3);
 
         auto setVis = [](OFX::Param* p, bool visible) {
             if (!p) return;
@@ -648,14 +728,31 @@ protected:
         setVis(m_FrameCrinkle, show);
         setVis(m_FrameBevelHi, show);
         setVis(m_FrameBevelSh, show);
+        setVis(m_FrameEdgeWear, show);
+        setVis(m_FrameGlassGlare, show);
         setVis(m_FrameCavityOpacity, show);
         setVis(m_FrameInnerShadow, show);
         setVis(m_FrameOuterShadow, show);
-        setVis(m_FramePadX, show);
-        setVis(m_FramePadY, show);
+        setVis(m_FramePadTop, show);
+        setVis(m_FramePadBottom, show);
+        setVis(m_FramePadLeft, show);
+        setVis(m_FramePadRight, show);
         setVis(m_FrameBevelWidth, show);
         setVis(m_FrameScrewSize, screws);
         setVis(m_FramePointerSize, ptrs);
+
+        if (m_GrpFrameLabel) m_GrpFrameLabel->setIsSecret(!show);
+        setVis(m_LabelText, show);
+        setVis(m_LabelFont, show);
+        setVis(m_LabelCustomFont, customFont);
+        setVis(m_LabelSize, show);
+        setVis(m_LabelTracking, show);
+        setVis(m_LabelAnchor, show);
+        setVis(m_LabelOffsetX, show);
+        setVis(m_LabelOffsetY, show);
+        setVis(m_LabelAppearance, show);
+        setVis(m_LabelDepth, show);
+        setVis(m_LabelColor, showLabelColor);
     }
 
     virtual TubeWeights evaluatePluginWeights(double time,
@@ -711,14 +808,31 @@ protected:
     OFX::DoubleParam*   m_FrameCrinkle = nullptr;
     OFX::DoubleParam*   m_FrameBevelHi = nullptr;
     OFX::DoubleParam*   m_FrameBevelSh = nullptr;
+    OFX::DoubleParam*   m_FrameEdgeWear = nullptr;
+    OFX::DoubleParam*   m_FrameGlassGlare = nullptr;
     OFX::DoubleParam*   m_FrameCavityOpacity = nullptr;
     OFX::DoubleParam*   m_FrameInnerShadow = nullptr;
     OFX::DoubleParam*   m_FrameOuterShadow = nullptr;
-    OFX::DoubleParam*   m_FramePadX = nullptr;
-    OFX::DoubleParam*   m_FramePadY = nullptr;
+    OFX::DoubleParam*   m_FramePadTop = nullptr;
+    OFX::DoubleParam*   m_FramePadBottom = nullptr;
+    OFX::DoubleParam*   m_FramePadLeft = nullptr;
+    OFX::DoubleParam*   m_FramePadRight = nullptr;
     OFX::DoubleParam*   m_FrameBevelWidth = nullptr;
     OFX::DoubleParam*   m_FrameScrewSize = nullptr;
     OFX::DoubleParam*   m_FramePointerSize = nullptr;
+
+    OFX::GroupParam*    m_GrpFrameLabel = nullptr;
+    OFX::StringParam*   m_LabelText = nullptr;
+    OFX::ChoiceParam*   m_LabelFont = nullptr;
+    OFX::StringParam*   m_LabelCustomFont = nullptr;
+    OFX::DoubleParam*   m_LabelSize = nullptr;
+    OFX::DoubleParam*   m_LabelTracking = nullptr;
+    OFX::ChoiceParam*   m_LabelAnchor = nullptr;
+    OFX::DoubleParam*   m_LabelOffsetX = nullptr;
+    OFX::DoubleParam*   m_LabelOffsetY = nullptr;
+    OFX::ChoiceParam*   m_LabelAppearance = nullptr;
+    OFX::DoubleParam*   m_LabelDepth = nullptr;
+    OFX::RGBParam*      m_LabelColor = nullptr;
 
     OFX::StringParam*   m_CustomAssets = nullptr;
 };
@@ -1576,8 +1690,32 @@ void describeSharedTailGroups(OFX::ImageEffectDescriptor& desc,
     {
         OFX::DoubleParamDescriptor* p = desc.defineDoubleParam(kParamFrameBevelSh);
         p->setLabels("Bevel Shadow", "Bevel Shadow", "Bevel Shadow");
-        p->setHint("Directional chamfer shading opposite the key light");
+        p->setHint("Directional chamfer shading and crevice AO opposite the key light");
         p->setDefault(0.75);
+        p->setRange(0.0, 1.0);
+        p->setDisplayRange(0.0, 1.0);
+        p->setIncrement(0.02);
+        p->setAnimates(true);
+        p->setParent(*grpFrame);
+        page->addChild(*p);
+    }
+    {
+        OFX::DoubleParamDescriptor* p = desc.defineDoubleParam(kParamFrameEdgeWear);
+        p->setLabels("Edge Wear", "Edge Wear", "Edge Wear");
+        p->setHint("Subtle bare-metal brushed steel wear along outer and inner chamfer ridges");
+        p->setDefault(0.35);
+        p->setRange(0.0, 1.0);
+        p->setDisplayRange(0.0, 1.0);
+        p->setIncrement(0.02);
+        p->setAnimates(true);
+        p->setParent(*grpFrame);
+        page->addChild(*p);
+    }
+    {
+        OFX::DoubleParamDescriptor* p = desc.defineDoubleParam(kParamFrameGlassGlare);
+        p->setLabels("Glass Glare", "Glass Glare", "Glass Glare");
+        p->setHint("Subtle recessed cover-glass studio reflection inside the window cutout (0 = off)");
+        p->setDefault(0.12);
         p->setRange(0.0, 1.0);
         p->setDisplayRange(0.0, 1.0);
         p->setIncrement(0.02);
@@ -1622,24 +1760,48 @@ void describeSharedTailGroups(OFX::ImageEffectDescriptor& desc,
         page->addChild(*p);
     }
     {
-        OFX::DoubleParamDescriptor* p = desc.defineDoubleParam(kParamFramePadX);
-        p->setLabels("Side Flange Width", "Side Flange Width", "Side Flange Width");
-        p->setHint("Left and right bezel flange width");
-        p->setDefault(0.082);
+        OFX::DoubleParamDescriptor* p = desc.defineDoubleParam(kParamFramePadTop);
+        p->setLabels("Top Flange", "Top Flange", "Top Flange");
+        p->setHint("Top bezel flange height (expand for a top nameplate label; screws stay corner-locked)");
+        p->setDefault(0.070);
         p->setRange(0.005, 0.5);
-        p->setDisplayRange(0.01, 0.2);
+        p->setDisplayRange(0.01, 0.35);
         p->setIncrement(0.002);
         p->setAnimates(true);
         p->setParent(*grpFrame);
         page->addChild(*p);
     }
     {
-        OFX::DoubleParamDescriptor* p = desc.defineDoubleParam(kParamFramePadY);
-        p->setLabels("Top / Bottom Flange", "Top / Bottom Flange", "Top / Bottom Flange");
-        p->setHint("Top and bottom bezel flange height");
+        OFX::DoubleParamDescriptor* p = desc.defineDoubleParam(kParamFramePadBottom);
+        p->setLabels("Bottom Flange", "Bottom Flange", "Bottom Flange");
+        p->setHint("Bottom bezel flange height (expand for a bottom nameplate label; screws stay corner-locked)");
         p->setDefault(0.070);
         p->setRange(0.005, 0.5);
-        p->setDisplayRange(0.01, 0.2);
+        p->setDisplayRange(0.01, 0.35);
+        p->setIncrement(0.002);
+        p->setAnimates(true);
+        p->setParent(*grpFrame);
+        page->addChild(*p);
+    }
+    {
+        OFX::DoubleParamDescriptor* p = desc.defineDoubleParam(kParamFramePadLeft);
+        p->setLabels("Left Flange", "Left Flange", "Left Flange");
+        p->setHint("Left bezel flange width (screws stay corner-locked)");
+        p->setDefault(0.082);
+        p->setRange(0.005, 0.5);
+        p->setDisplayRange(0.01, 0.35);
+        p->setIncrement(0.002);
+        p->setAnimates(true);
+        p->setParent(*grpFrame);
+        page->addChild(*p);
+    }
+    {
+        OFX::DoubleParamDescriptor* p = desc.defineDoubleParam(kParamFramePadRight);
+        p->setLabels("Right Flange", "Right Flange", "Right Flange");
+        p->setHint("Right bezel flange width (screws stay corner-locked)");
+        p->setDefault(0.082);
+        p->setRange(0.005, 0.5);
+        p->setDisplayRange(0.01, 0.35);
         p->setIncrement(0.002);
         p->setAnimates(true);
         p->setParent(*grpFrame);
@@ -1648,7 +1810,7 @@ void describeSharedTailGroups(OFX::ImageEffectDescriptor& desc,
     {
         OFX::DoubleParamDescriptor* p = desc.defineDoubleParam(kParamFrameBevelWidth);
         p->setLabels("Bevel Width", "Bevel Width", "Bevel Width");
-        p->setHint("Width of outer and inner chamfer bevels");
+        p->setHint("Width of outer and inner 45-degree chamfer bevels");
         p->setDefault(0.012);
         p->setRange(0.001, 0.1);
         p->setDisplayRange(0.002, 0.04);
@@ -1660,7 +1822,7 @@ void describeSharedTailGroups(OFX::ImageEffectDescriptor& desc,
     {
         OFX::DoubleParamDescriptor* p = desc.defineDoubleParam(kParamFrameScrewSize);
         p->setLabels("Screw Size", "Screw Size", "Screw Size");
-        p->setHint("Diameter of the four slotted corner machine screws");
+        p->setHint("Diameter of the four 3D domed slotted corner machine screws");
         p->setDefault(0.040);
         p->setRange(0.005, 0.2);
         p->setDisplayRange(0.008, 0.08);
@@ -1679,6 +1841,140 @@ void describeSharedTailGroups(OFX::ImageEffectDescriptor& desc,
         p->setIncrement(0.002);
         p->setAnimates(true);
         p->setParent(*grpFrame);
+        page->addChild(*p);
+    }
+
+    // Frame Label Group (2.5D engraved / embossed / thick-enamel nameplate text on bezel)
+    OFX::GroupParamDescriptor* grpLabel = desc.defineGroupParam(kParamGroupFrameLabel);
+    grpLabel->setLabels("Frame Label", "Frame Label", "Frame Label");
+    grpLabel->setOpen(false);
+
+    {
+        OFX::StringParamDescriptor* p = desc.defineStringParam(kParamLabelText);
+        p->setLabels("Label Text", "Label Text", "Label Text");
+        p->setHint("Optional nameplate text engraved, embossed, or painted onto the cast-metal bezel");
+        p->setStringType(OFX::eStringTypeSingleLine);
+        p->setDefault("");
+        p->setAnimates(false);
+        p->setParent(*grpLabel);
+        page->addChild(*p);
+    }
+    {
+        OFX::ChoiceParamDescriptor* p = desc.defineChoiceParam(kParamLabelFont);
+        p->setLabels("Label Font", "Label Font", "Label Font");
+        p->setHint("Instrument nameplate typeface (choose Custom Font Name to enter any installed macOS font)");
+        for (int i = 0; i < kNumLabelFontPresets; ++i) {
+            p->appendOption(labelFontPresetDisplayName(i));
+        }
+        p->setDefault(0);
+        p->setAnimates(false);
+        p->setParent(*grpLabel);
+        page->addChild(*p);
+    }
+    {
+        OFX::StringParamDescriptor* p = desc.defineStringParam(kParamLabelCustomFont);
+        p->setLabels("Custom Font Name", "Custom Font Name", "Custom Font Name");
+        p->setHint("Any installed macOS font display or PostScript name (e.g. 'Optima Bold', 'Futura-Medium')");
+        p->setStringType(OFX::eStringTypeSingleLine);
+        p->setDefault("DINAlternate-Bold");
+        p->setAnimates(false);
+        p->setParent(*grpLabel);
+        page->addChild(*p);
+    }
+    {
+        OFX::DoubleParamDescriptor* p = desc.defineDoubleParam(kParamLabelSize);
+        p->setLabels("Label Size", "Label Size", "Label Size");
+        p->setHint("Font size relative to the bezel scale");
+        p->setDefault(0.042);
+        p->setRange(0.005, 0.35);
+        p->setDisplayRange(0.01, 0.16);
+        p->setIncrement(0.002);
+        p->setAnimates(true);
+        p->setParent(*grpLabel);
+        page->addChild(*p);
+    }
+    {
+        OFX::DoubleParamDescriptor* p = desc.defineDoubleParam(kParamLabelTracking);
+        p->setLabels("Label Tracking", "Label Tracking", "Label Tracking");
+        p->setHint("Horizontal letter spacing multiplier (1.0 = natural font kerning)");
+        p->setDefault(1.08);
+        p->setRange(0.5, 3.0);
+        p->setDisplayRange(0.8, 1.8);
+        p->setIncrement(0.02);
+        p->setAnimates(true);
+        p->setParent(*grpLabel);
+        page->addChild(*p);
+    }
+    {
+        OFX::ChoiceParamDescriptor* p = desc.defineChoiceParam(kParamLabelAnchor);
+        p->setLabels("Label Position", "Label Position", "Label Position");
+        p->setHint("Auto-center the label on the chosen bezel flange (X/Y Offset fine-tunes from that anchor)");
+        p->appendOption("Top Flange");
+        p->appendOption("Bottom Flange");
+        p->appendOption("Left Flange");
+        p->appendOption("Right Flange");
+        p->appendOption("Free (Center)");
+        p->setDefault(0);
+        p->setAnimates(false);
+        p->setParent(*grpLabel);
+        page->addChild(*p);
+    }
+    {
+        OFX::DoubleParamDescriptor* p = desc.defineDoubleParam(kParamLabelOffsetX);
+        p->setLabels("Label X Offset", "Label X Offset", "Label X Offset");
+        p->setHint("Horizontal offset from the selected Label Position anchor");
+        p->setDefault(0.0);
+        p->setRange(-1.0, 1.0);
+        p->setDisplayRange(-0.35, 0.35);
+        p->setIncrement(0.005);
+        p->setAnimates(true);
+        p->setParent(*grpLabel);
+        page->addChild(*p);
+    }
+    {
+        OFX::DoubleParamDescriptor* p = desc.defineDoubleParam(kParamLabelOffsetY);
+        p->setLabels("Label Y Offset", "Label Y Offset", "Label Y Offset");
+        p->setHint("Vertical offset from the selected Label Position anchor (+ moves up, - moves down)");
+        p->setDefault(0.0);
+        p->setRange(-1.0, 1.0);
+        p->setDisplayRange(-0.35, 0.35);
+        p->setIncrement(0.005);
+        p->setAnimates(true);
+        p->setParent(*grpLabel);
+        page->addChild(*p);
+    }
+    {
+        OFX::ChoiceParamDescriptor* p = desc.defineChoiceParam(kParamLabelAppearance);
+        p->setLabels("Label Appearance", "Label Appearance", "Label Appearance");
+        p->setHint("2.5D surface finish of the bezel label");
+        p->appendOption("Engraved (Stamped)");
+        p->appendOption("Engraved (Paint-Filled)");
+        p->appendOption("Embossed (Raised)");
+        p->appendOption("Painted (Thick Enamel)");
+        p->setDefault(0);
+        p->setAnimates(false);
+        p->setParent(*grpLabel);
+        page->addChild(*p);
+    }
+    {
+        OFX::DoubleParamDescriptor* p = desc.defineDoubleParam(kParamLabelDepth);
+        p->setLabels("Label Relief / Thickness", "Label Relief / Thickness", "Label Relief / Thickness");
+        p->setHint("Depth of stamped/engraved grooves or thickness of raised metal / enamel paint");
+        p->setDefault(0.85);
+        p->setRange(0.0, 2.0);
+        p->setDisplayRange(0.0, 1.5);
+        p->setIncrement(0.05);
+        p->setAnimates(true);
+        p->setParent(*grpLabel);
+        page->addChild(*p);
+    }
+    {
+        OFX::RGBParamDescriptor* p = desc.defineRGBParam(kParamLabelColor);
+        p->setLabels("Label Color", "Label Color", "Label Color");
+        p->setHint("Enamel paint color for Paint-Filled and Painted appearances");
+        p->setDefault(0.90, 0.87, 0.78);
+        p->setAnimates(true);
+        p->setParent(*grpLabel);
         page->addChild(*p);
     }
 

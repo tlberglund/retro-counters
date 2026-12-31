@@ -67,15 +67,20 @@ Under the collapsible **Power & Flicker** group on all three plugins:
 - **Filament Brightness**, **Tube Ambient**, and quarter-resolution linear HDR **Glow / Bloom**.
 - **Custom Assets Directory** (optional) — Override the bundled EXR plates with a custom folder of `base_off.exr` + `delta_0..9.exr` (and optional `colon_*` / `decimal_*` plates).
 
-### Built-In Metal Instrument Frame
+### Built-In 2.5D PBR Metal Instrument Frame & Frame Label
 
-Matching the sibling Retro Rotary suite, all three Nixie plugins include an auto-fitting 1950s/60s cast-metal bezel rendered directly inside the plugin:
+Matching the sibling Retro Rotary suite, all three Nixie plugins (both Generator and Filter contexts) include a photorealistic 2.5D heightfield → normal-map → procedural studio softbox PBR cast-metal bezel rendered natively on Metal GPU and CPU:
 
 - **Show Metal Frame** (uncheck for bare glass tubes)
 - **Window Height** (`0.2`–`3.0`), **Window Width Trim**, **Frame Y Offset** (ideal for cropping out the glass tube base/pins while keeping the cathode mesh framed cleanly)
-- **Frame Scale**, **Corner Radius**, **Show Corner Screws**, **Show Index Pointers**
-- **Metal Color**, **Bezel Opacity**, **Crinkle Texture**, **Bevel Highlight / Shadow**
+- **Frame Scale**, **Corner Radius**, **Show Corner Screws** (3D domed slotted steel screws in recessed countersinks, locked to the outer corners regardless of flange size), **Show Index Pointers**
+- **Metal Color**, **Bezel Opacity**, **Crinkle Texture** (two-scale cast-iron wrinkle-enamel normal perturbation), **Bevel Highlight / Shadow**, **Edge Wear** (organic brushed-steel wear along outer/inner chamfer ridges), **Glass Glare** (subtle recessed cover-glass studio reflection inside the window)
 - **Backing Cavity Opacity**, **Inner Rim Shadow**, **Outer Drop Shadow**
-- **Manual Proportion Overrides**: **Side Flange Width**, **Top / Bottom Flange**, **Bevel Width**, **Screw Size**, **Pointer Size**
+- **Independent 4-Way Flanges**: **Top Flange**, **Bottom Flange**, **Left Flange**, **Right Flange**, plus **Bevel Width**, **Screw Size**, and **Pointer Size**
+- **Frame Label** (CoreText-rasterized 2.5D nameplate text shaded directly into the bezel heightfield on both CPU and Metal GPU):
+  - **Label Text**, **Label Font** (13 vintage/instrument macOS presets plus **Custom Font Name** for any installed system font), **Label Size**, **Label Tracking**
+  - **Label Position** (`Top Flange`, `Bottom Flange`, `Left Flange`, `Right Flange`, `Free (Center)`) with **Label X / Y Offset** fine-tuning
+  - **Label Appearance**: `Engraved (Stamped)`, `Engraved (Paint-Filled)`, `Embossed (Raised)`, or `Painted (Thick Enamel)`
+  - **Label Relief / Thickness** and **Label Color**
 
 Neon HDR bloom softly spills over the recessed dark cavity and inner bezel rim, and every numeric parameter is keyframeable.

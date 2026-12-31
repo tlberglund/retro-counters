@@ -139,19 +139,27 @@ int main() {
             bool composite;
             bool metalFrame;
             bool showPointers;
+            bool asymFlange;
+            const char* labelText;
+            LabelAnchor labelAnchor;
+            LabelAppearance labelApp;
             float maxTol;
         };
 
         const Case cases[] = {
-            {"Rec709_Gen_NoGlow",          OutputColorSpace::Rec709Gamma24, 0.0f,  false, false, false, 5e-3f},
-            {"Rec709_Filter_Glow",         OutputColorSpace::Rec709Gamma24, 0.4f,  true,  false, false, 8e-3f},
-            {"SRGB_Filter_NoGlow",         OutputColorSpace::SRGB,          0.0f,  true,  false, false, 5e-3f},
-            {"Lin709_Gen_Glow",            OutputColorSpace::LinearRec709,  0.3f,  false, false, false, 1.5e-2f},
-            {"DWG_Filter_NoGlow",          OutputColorSpace::DaVinciWideGamutIntermediate, 0.0f, true, false, false, 5e-3f},
-            {"ACEScct_Filter_Glow",        OutputColorSpace::ACEScct,       0.35f, true,  false, false, 8e-3f},
-            {"Frame_Rec709_Gen_NoGlow",    OutputColorSpace::Rec709Gamma24, 0.0f,  false, true,  true,  5e-3f},
-            {"Frame_Rec709_Filter_Glow",   OutputColorSpace::Rec709Gamma24, 0.4f,  true,  true,  false, 8e-3f},
-            {"Frame_DWG_Filter_Glow",      OutputColorSpace::DaVinciWideGamutIntermediate, 0.35f, true, true, true, 8e-3f},
+            {"Rec709_Gen_NoGlow",          OutputColorSpace::Rec709Gamma24, 0.0f,  false, false, false, false, "",         LabelAnchor::TopFlange,    LabelAppearance::EngravedStamped,    5e-3f},
+            {"Rec709_Filter_Glow",         OutputColorSpace::Rec709Gamma24, 0.4f,  true,  false, false, false, "",         LabelAnchor::TopFlange,    LabelAppearance::EngravedStamped,    8e-3f},
+            {"SRGB_Filter_NoGlow",         OutputColorSpace::SRGB,          0.0f,  true,  false, false, false, "",         LabelAnchor::TopFlange,    LabelAppearance::EngravedStamped,    5e-3f},
+            {"Lin709_Gen_Glow",            OutputColorSpace::LinearRec709,  0.3f,  false, false, false, false, "",         LabelAnchor::TopFlange,    LabelAppearance::EngravedStamped,    1.5e-2f},
+            {"DWG_Filter_NoGlow",          OutputColorSpace::DaVinciWideGamutIntermediate, 0.0f, true, false, false, false, "", LabelAnchor::TopFlange, LabelAppearance::EngravedStamped,   5e-3f},
+            {"ACEScct_Filter_Glow",        OutputColorSpace::ACEScct,       0.35f, true,  false, false, false, "",         LabelAnchor::TopFlange,    LabelAppearance::EngravedStamped,    8e-3f},
+            {"Frame_Rec709_Gen_NoGlow",    OutputColorSpace::Rec709Gamma24, 0.0f,  false, true,  true,  false, "",         LabelAnchor::TopFlange,    LabelAppearance::EngravedStamped,    5e-3f},
+            {"Frame_Rec709_Filter_Glow",   OutputColorSpace::Rec709Gamma24, 0.4f,  true,  true,  false, false, "",         LabelAnchor::TopFlange,    LabelAppearance::EngravedStamped,    8e-3f},
+            {"Frame_DWG_Filter_Glow",      OutputColorSpace::DaVinciWideGamutIntermediate, 0.35f, true, true, true, false, "", LabelAnchor::TopFlange, LabelAppearance::EngravedStamped,    8e-3f},
+            {"Frame_Asym_Engraved_Top",    OutputColorSpace::Rec709Gamma24, 0.0f,  false, true,  false, true,  "TIME",     LabelAnchor::TopFlange,    LabelAppearance::EngravedStamped,    5e-3f},
+            {"Frame_Asym_PaintFill_Bot",   OutputColorSpace::Rec709Gamma24, 0.25f, true,  true,  false, true,  "SECONDS",  LabelAnchor::BottomFlange, LabelAppearance::EngravedPaintFill,  8e-3f},
+            {"Frame_Asym_Embossed_Top",    OutputColorSpace::SRGB,          0.0f,  false, true,  false, true,  "IN-8",     LabelAnchor::TopFlange,    LabelAppearance::EmbossedRaised,     5e-3f},
+            {"Frame_Asym_ThickEnamel_Bot", OutputColorSpace::Rec709Gamma24, 0.3f,  true,  true,  false, true,  "COUNTER",  LabelAnchor::BottomFlange, LabelAppearance::PaintedThickEnamel, 8e-3f},
         };
 
         std::vector<float> cpuOut(numFloats);
@@ -177,6 +185,18 @@ int main() {
             rp.frame.enabled = tc.metalFrame;
             rp.frame.showScrews = true;
             rp.frame.showPointers = tc.showPointers;
+            if (tc.asymFlange) {
+                rp.frame.padTop = 0.14f;
+                rp.frame.padBottom = 0.12f;
+                rp.frame.padLeft = 0.09f;
+                rp.frame.padRight = 0.06f;
+            }
+            if (tc.labelText && tc.labelText[0] != '\0') {
+                rp.frame.labelText = tc.labelText;
+                rp.frame.labelAnchor = tc.labelAnchor;
+                rp.frame.labelAppearance = tc.labelApp;
+                rp.frame.labelSize = 0.055f;
+            }
 
             renderCpuFullFrame(assets, rp, tc.composite ? bg.data() : nullptr, cpuOut.data());
             bool ok = runMetalRender(static_cast<void*>(queue), assets, rp,

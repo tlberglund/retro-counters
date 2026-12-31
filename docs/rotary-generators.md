@@ -97,7 +97,7 @@ In DaVinci Resolve:
 
 ### Built-In Metal Instrument Frame
 
-Rendered inside each generator *before* Edit **Video › Transform**, so moving, zooming, or rotating the clip on the Edit page keeps the frame locked to the drums automatically:
+Rendered inside each generator *before* Edit **Video › Transform**, so moving, zooming, or rotating the clip on the Edit page keeps the frame locked to the drums automatically. The bezel uses a 32-bit float heightfield → normal map (`CreateBumpMap`) → procedural HDR studio softbox PBR `Shader` pipeline with tactile wrinkle-enamel normal perturbation, bare-metal ridge wear, recessed countersinks, and 3D domed slotted corner screws:
 
 | Control | Description |
 | --- | --- |
@@ -105,7 +105,21 @@ Rendered inside each generator *before* Edit **Video › Transform**, so moving,
 | **Window Height** | `1.0` frames one crisp active digit row; drag higher to reveal neighboring digits peeking above/below. |
 | **Window Width Trim** | Adds or trims left/right margin around the auto-fitted drums. |
 | **Frame Scale / Corner Radius** | Scales flanges, bevel, circular corner screws, index pointers, drop shadow, and crinkle grain proportionally to the window, plus die-cast corner rounding. |
-| **Show Corner Screws / Show Index Pointers** | Toggles the four circular slotted steel machine screws and red side alignment triangles. |
-| **Metal Color / Bezel Opacity / Crinkle Texture / Bevel Highlight / Bevel Shadow** | Cast gunmetal color, adjustable bezel opacity (`1.0` = guaranteed 100% opaque by default), hammertone crinkle grain, and directional chamfer lighting. |
+| **Show Corner Screws / Show Index Pointers** | Toggles the four 3D domed slotted steel machine screws (always anchored in the outer bezel corners regardless of flange dimensions) and red side alignment triangles. |
+| **Metal Color / Bezel Opacity / Crinkle Texture / Bevel Highlight / Bevel Shadow** | Cast gunmetal color, adjustable bezel opacity (`1.0` = guaranteed 100% opaque by default), normal-perturbing cast-iron wrinkle enamel, studio softbox reflection/highlight strength, and directional shadow contrast. |
+| **Edge Wear / Glass Glare** | Organic bare-metal rub-off along convex chamfer ridges and optional subtle recessed glass reflection over the counter aperture (`0` = off). |
 | **Backing Cavity Opacity / Inner Rim Shadow / Outer Drop Shadow** | Recessed interior darkness, rim overhang shadow onto the drums, and cast shadow over footage. |
-| **Side Flange Width / Top & Bottom Flange / Bevel Width / Screw Size / Pointer Size** | Always-active manual overrides for fine-tuning individual bezel proportions. |
+| **Top / Bottom / Left / Right Flange / Bevel Width / Screw Size / Pointer Size** | Independent four-side flange controls (expand top or bottom for a nameplate while corner screws remain locked to the outer corners) plus bevel, screw, and pointer size overrides. |
+
+### Frame Label
+
+Optional customizable nameplate lettering shaded directly into the bezel's 2.5D heightfield and material passes (empty by default):
+
+| Control | Description |
+| --- | --- |
+| **Label Text / Font / Style** | Any custom instrument title (e.g., `TOTAL CYCLES`, `ELAPSED TIME`, `LAUNCH DATE`) with full system font and style selection. |
+| **Label Size / Label Tracking** | Proportional label sizing (scales with **Frame Scale** and **Camera Distance**) and character spacing. |
+| **Label Position** | Anchors `(0, 0)` automatically to the center of the **Top Flange**, **Bottom Flange**, **Left Flange**, **Right Flange**, or **Free (Center)** so labels stay centered as you resize flanges. |
+| **Label X Offset / Label Y Offset** | Fine-tunes placement from the chosen flange anchor, locked proportionally to the bezel. |
+| **Label Appearance** | **Engraved (Stamped)** recessed metal, **Engraved (Paint-Filled)** recessed groove with paint infill, **Embossed (Raised)** cast metal letters, or **Painted (Thick Enamel)** silkscreened paint with subtle physical film thickness and satin sheen. |
+| **Label Relief / Thickness / Label Color** | Controls stamping depth, embossed height, or paint thickness, plus aged-ivory (or any custom) paint color. |
