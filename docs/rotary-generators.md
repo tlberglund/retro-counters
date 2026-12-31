@@ -109,7 +109,7 @@ Rendered inside each generator *before* Edit **Video › Transform**, so moving,
 | **Metal Color / Bezel Opacity / Crinkle Texture / Bevel Highlight / Bevel Shadow** | Cast gunmetal color, adjustable bezel opacity (`1.0` = guaranteed 100% opaque by default), normal-perturbing cast-iron wrinkle enamel, studio softbox reflection/highlight strength, and directional shadow contrast. |
 | **Edge Wear / Glass Glare** | Organic bare-metal rub-off along convex chamfer ridges and optional subtle recessed glass reflection over the counter aperture (`0` = off). |
 | **Backing Cavity Opacity / Inner Rim Shadow / Outer Drop Shadow** | Recessed interior darkness, rim overhang shadow onto the drums, and cast shadow over footage. |
-| **Top / Bottom / Left / Right Flange / Bevel Width / Screw Size / Pointer Size** | Independent four-side flange controls (expand top or bottom for a nameplate while corner screws remain locked to the outer corners) plus bevel, screw, and pointer size overrides. |
+| **Top / Bottom / Left / Right Flange / Bevel Width / Screw Size / Screw Offset / Pointer Size** | Independent four-side flange controls (expand top or bottom for a nameplate while corner screws remain corner-anchored) plus bevel, screw diameter, corner-to-screw inset distance, and pointer size overrides. |
 
 ### Frame Label
 

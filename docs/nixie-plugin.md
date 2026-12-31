@@ -76,7 +76,7 @@ Matching the sibling Retro Rotary suite, all three Nixie plugins (both Generator
 - **Frame Scale**, **Corner Radius**, **Show Corner Screws** (3D domed slotted steel screws in recessed countersinks, locked to the outer corners regardless of flange size), **Show Index Pointers**
 - **Metal Color**, **Bezel Opacity**, **Crinkle Texture** (two-scale cast-iron wrinkle-enamel normal perturbation), **Bevel Highlight / Shadow**, **Edge Wear** (organic brushed-steel wear along outer/inner chamfer ridges), **Glass Glare** (subtle recessed cover-glass studio reflection inside the window)
 - **Backing Cavity Opacity**, **Inner Rim Shadow**, **Outer Drop Shadow**
-- **Independent 4-Way Flanges**: **Top Flange**, **Bottom Flange**, **Left Flange**, **Right Flange**, plus **Bevel Width**, **Screw Size**, and **Pointer Size**
+- **Independent 4-Way Flanges**: **Top Flange**, **Bottom Flange**, **Left Flange**, **Right Flange**, plus **Bevel Width**, **Screw Size**, **Screw Offset** (inset distance from each outer corner), and **Pointer Size**
 - **Frame Label** (CoreText-rasterized 2.5D nameplate text shaded directly into the bezel heightfield on both CPU and Metal GPU):
   - **Label Text**, **Label Font** (13 vintage/instrument macOS presets plus **Custom Font Name** for any installed system font), **Label Size**, **Label Tracking**
   - **Label Position** (`Top Flange`, `Bottom Flange`, `Left Flange`, `Right Flange`, `Free (Center)`) with **Label X / Y Offset** fine-tuning

@@ -107,6 +107,7 @@ constexpr const char* kParamFramePadLeft          = "framePadLeft";
 constexpr const char* kParamFramePadRight         = "framePadRight";
 constexpr const char* kParamFrameBevelWidth       = "frameBevelWidth";
 constexpr const char* kParamFrameScrewSize        = "frameScrewSize";
+constexpr const char* kParamFrameScrewOffset      = "frameScrewOffset";
 constexpr const char* kParamFramePointerSize      = "framePointerSize";
 
 constexpr const char* kParamGroupFrameLabel       = "grpFrameLabel";
@@ -445,6 +446,7 @@ public:
         m_FramePadRight      = fetchDoubleParam(kParamFramePadRight);
         m_FrameBevelWidth    = fetchDoubleParam(kParamFrameBevelWidth);
         m_FrameScrewSize     = fetchDoubleParam(kParamFrameScrewSize);
+        m_FrameScrewOffset   = fetchDoubleParam(kParamFrameScrewOffset);
         m_FramePointerSize   = fetchDoubleParam(kParamFramePointerSize);
 
         m_GrpFrameLabel      = fetchGroupParam(kParamGroupFrameLabel);
@@ -642,6 +644,7 @@ public:
             rp.frame.padRight       = static_cast<float>(m_FramePadRight->getValueAtTime(args.time));
             rp.frame.bevelWidth     = static_cast<float>(m_FrameBevelWidth->getValueAtTime(args.time));
             rp.frame.screwSize      = static_cast<float>(m_FrameScrewSize->getValueAtTime(args.time));
+            rp.frame.screwOffset    = static_cast<float>(m_FrameScrewOffset->getValueAtTime(args.time));
             rp.frame.pointerSize    = static_cast<float>(m_FramePointerSize->getValueAtTime(args.time));
 
             try {
@@ -739,6 +742,7 @@ protected:
         setVis(m_FramePadRight, show);
         setVis(m_FrameBevelWidth, show);
         setVis(m_FrameScrewSize, screws);
+        setVis(m_FrameScrewOffset, screws);
         setVis(m_FramePointerSize, ptrs);
 
         if (m_GrpFrameLabel) m_GrpFrameLabel->setIsSecret(!show);
@@ -819,6 +823,7 @@ protected:
     OFX::DoubleParam*   m_FramePadRight = nullptr;
     OFX::DoubleParam*   m_FrameBevelWidth = nullptr;
     OFX::DoubleParam*   m_FrameScrewSize = nullptr;
+    OFX::DoubleParam*   m_FrameScrewOffset = nullptr;
     OFX::DoubleParam*   m_FramePointerSize = nullptr;
 
     OFX::GroupParam*    m_GrpFrameLabel = nullptr;
@@ -1285,8 +1290,8 @@ void describeSharedTailGroups(OFX::ImageEffectDescriptor& desc,
         p->setLabels("Fade Duration", "Fade Duration", "Fade Duration");
         p->setHint("Cross-fade duration in the selected units (0 = instant snap)");
         p->setDefault(6.0);
-        p->setRange(0.0, 600.0);
-        p->setDisplayRange(0.0, 30.0);
+        p->setRange(0.0, 1200.0);
+        p->setDisplayRange(0.0, 60.0);
         p->setIncrement(0.5);
         p->setAnimates(true);
         p->setParent(*grpAnim);
@@ -1327,8 +1332,8 @@ void describeSharedTailGroups(OFX::ImageEffectDescriptor& desc,
         p->setLabels("Warmup Duration", "Warmup Duration", "Warmup Duration");
         p->setHint("Cold-cathode power-on warmup duration in the selected Fade Units (0 = instant on)");
         p->setDefault(12.0);
-        p->setRange(0.0, 600.0);
-        p->setDisplayRange(0.0, 60.0);
+        p->setRange(0.0, 1200.0);
+        p->setDisplayRange(0.0, 120.0);
         p->setIncrement(0.5);
         p->setAnimates(true);
         p->setParent(*grpPF);
@@ -1339,8 +1344,8 @@ void describeSharedTailGroups(OFX::ImageEffectDescriptor& desc,
         p->setLabels("Cooldown Duration", "Cooldown Duration", "Cooldown Duration");
         p->setHint("Exponential capacitor-discharge cooldown duration on power-off in the selected Fade Units (0 = instant off)");
         p->setDefault(18.0);
-        p->setRange(0.0, 600.0);
-        p->setDisplayRange(0.0, 60.0);
+        p->setRange(0.0, 1200.0);
+        p->setDisplayRange(0.0, 120.0);
         p->setIncrement(0.5);
         p->setAnimates(true);
         p->setParent(*grpPF);
@@ -1351,8 +1356,8 @@ void describeSharedTailGroups(OFX::ImageEffectDescriptor& desc,
         p->setLabels("Tube Stagger", "Tube Stagger", "Tube Stagger");
         p->setHint("Per-tube ignition/extinguish timing offset span in the selected Fade Units (0 = unison)");
         p->setDefault(4.0);
-        p->setRange(0.0, 300.0);
-        p->setDisplayRange(0.0, 30.0);
+        p->setRange(0.0, 600.0);
+        p->setDisplayRange(0.0, 60.0);
         p->setIncrement(0.5);
         p->setAnimates(true);
         p->setParent(*grpPF);
@@ -1399,8 +1404,8 @@ void describeSharedTailGroups(OFX::ImageEffectDescriptor& desc,
         p->setLabels("Flicker Speed", "Flicker Speed", "Flicker Speed");
         p->setHint("Speed multiplier for steady plasma shimmer and aging grit cadence");
         p->setDefault(1.0);
-        p->setRange(0.1, 5.0);
-        p->setDisplayRange(0.1, 3.0);
+        p->setRange(0.05, 10.0);
+        p->setDisplayRange(0.1, 5.0);
         p->setIncrement(0.05);
         p->setAnimates(true);
         p->setParent(*grpPF);
@@ -1440,8 +1445,8 @@ void describeSharedTailGroups(OFX::ImageEffectDescriptor& desc,
         p->setLabels("Scale", "Scale", "Scale");
         p->setHint("Tube height as a fraction of frame height");
         p->setDefault(0.5);
-        p->setRange(0.05, 4.0);
-        p->setDisplayRange(0.1, 1.5);
+        p->setRange(0.02, 8.0);
+        p->setDisplayRange(0.05, 2.5);
         p->setIncrement(0.01);
         p->setAnimates(true);
         p->setParent(*grpLayout);
@@ -1464,8 +1469,8 @@ void describeSharedTailGroups(OFX::ImageEffectDescriptor& desc,
         p->setLabels("Tube Spacing", "Tube Spacing", "Tube Spacing");
         p->setHint("Horizontal gap between adjacent digit tubes as a fraction of tube width");
         p->setDefault(0.05);
-        p->setRange(-0.5, 2.0);
-        p->setDisplayRange(-0.2, 0.5);
+        p->setRange(-1.0, 5.0);
+        p->setDisplayRange(-0.4, 1.0);
         p->setIncrement(0.01);
         p->setAnimates(true);
         p->setParent(*grpLayout);
@@ -1476,8 +1481,8 @@ void describeSharedTailGroups(OFX::ImageEffectDescriptor& desc,
         p->setLabels("Separator Spacing", "Separator Spacing", "Separator Spacing");
         p->setHint("Horizontal padding around colon/decimal separator bulbs (or width of space gaps) as a fraction of tube width");
         p->setDefault(0.05);
-        p->setRange(-0.5, 2.0);
-        p->setDisplayRange(-0.2, 0.5);
+        p->setRange(-1.0, 5.0);
+        p->setDisplayRange(-0.4, 1.0);
         p->setIncrement(0.01);
         p->setAnimates(true);
         p->setParent(*grpLayout);
@@ -1509,8 +1514,8 @@ void describeSharedTailGroups(OFX::ImageEffectDescriptor& desc,
         p->setLabels("Filament Brightness", "Filament Brightness", "Filament Brightness");
         p->setHint("Gain applied to the additive neon filament emission");
         p->setDefault(1.0);
-        p->setRange(0.0, 10.0);
-        p->setDisplayRange(0.0, 3.0);
+        p->setRange(0.0, 20.0);
+        p->setDisplayRange(0.0, 5.0);
         p->setIncrement(0.05);
         p->setAnimates(true);
         p->setParent(*grpLook);
@@ -1521,8 +1526,8 @@ void describeSharedTailGroups(OFX::ImageEffectDescriptor& desc,
         p->setLabels("Tube Ambient", "Tube Ambient", "Tube Ambient");
         p->setHint("Gain applied to the unlit tube glass and base body");
         p->setDefault(1.0);
-        p->setRange(0.0, 10.0);
-        p->setDisplayRange(0.0, 3.0);
+        p->setRange(0.0, 20.0);
+        p->setDisplayRange(0.0, 5.0);
         p->setIncrement(0.05);
         p->setAnimates(true);
         p->setParent(*grpLook);
@@ -1533,8 +1538,8 @@ void describeSharedTailGroups(OFX::ImageEffectDescriptor& desc,
         p->setLabels("Glow / Bloom", "Glow / Bloom", "Glow / Bloom");
         p->setHint("Soft linear HDR halo computed before tone-mapping (0 disables bloom pass)");
         p->setDefault(0.25);
-        p->setRange(0.0, 5.0);
-        p->setDisplayRange(0.0, 1.5);
+        p->setRange(0.0, 10.0);
+        p->setDisplayRange(0.0, 3.0);
         p->setIncrement(0.05);
         p->setAnimates(true);
         p->setParent(*grpLook);
@@ -1569,8 +1574,8 @@ void describeSharedTailGroups(OFX::ImageEffectDescriptor& desc,
         p->setLabels("Window Height", "Window Height", "Window Height");
         p->setHint("Vertical cutout height multiplier (1.0 frames the full Nixie tube height; lower values crop tube pins/dome)");
         p->setDefault(1.0);
-        p->setRange(0.2, 3.0);
-        p->setDisplayRange(0.2, 2.0);
+        p->setRange(0.05, 6.0);
+        p->setDisplayRange(0.1, 3.0);
         p->setIncrement(0.02);
         p->setAnimates(true);
         p->setParent(*grpFrame);
@@ -1581,8 +1586,8 @@ void describeSharedTailGroups(OFX::ImageEffectDescriptor& desc,
         p->setLabels("Window Width Trim", "Window Width Trim", "Window Width Trim");
         p->setHint("Nudges horizontal breathing room around the auto-fitted tubes");
         p->setDefault(0.0);
-        p->setRange(-0.5, 1.0);
-        p->setDisplayRange(-0.15, 0.3);
+        p->setRange(-1.0, 3.0);
+        p->setDisplayRange(-0.4, 0.8);
         p->setIncrement(0.01);
         p->setAnimates(true);
         p->setParent(*grpFrame);
@@ -1593,8 +1598,8 @@ void describeSharedTailGroups(OFX::ImageEffectDescriptor& desc,
         p->setLabels("Frame Y Offset", "Frame Y Offset", "Frame Y Offset");
         p->setHint("Vertical offset of the metal frame relative to the tubes (fraction of tube height; positive moves up)");
         p->setDefault(0.0);
-        p->setRange(-1.0, 1.0);
-        p->setDisplayRange(-0.5, 0.5);
+        p->setRange(-3.0, 3.0);
+        p->setDisplayRange(-1.0, 1.0);
         p->setIncrement(0.01);
         p->setAnimates(true);
         p->setParent(*grpFrame);
@@ -1605,8 +1610,8 @@ void describeSharedTailGroups(OFX::ImageEffectDescriptor& desc,
         p->setLabels("Frame Scale", "Frame Scale", "Frame Scale");
         p->setHint("Master thickness scale for flanges, bevels, corner screws, drop shadow, and cast-metal grain");
         p->setDefault(1.0);
-        p->setRange(0.15, 3.0);
-        p->setDisplayRange(0.35, 2.0);
+        p->setRange(0.05, 6.0);
+        p->setDisplayRange(0.2, 3.5);
         p->setIncrement(0.02);
         p->setAnimates(true);
         p->setParent(*grpFrame);
@@ -1617,8 +1622,8 @@ void describeSharedTailGroups(OFX::ImageEffectDescriptor& desc,
         p->setLabels("Corner Radius", "Corner Radius", "Corner Radius");
         p->setHint("Die-cast corner rounding for outer bezel and inner cutout");
         p->setDefault(0.10);
-        p->setRange(0.0, 0.5);
-        p->setDisplayRange(0.0, 0.25);
+        p->setRange(0.0, 1.0);
+        p->setDisplayRange(0.0, 0.5);
         p->setIncrement(0.005);
         p->setAnimates(true);
         p->setParent(*grpFrame);
@@ -1668,8 +1673,8 @@ void describeSharedTailGroups(OFX::ImageEffectDescriptor& desc,
         p->setLabels("Crinkle Texture", "Crinkle Texture", "Crinkle Texture");
         p->setHint("Hammertone cast-metal crinkle grain intensity");
         p->setDefault(0.25);
-        p->setRange(0.0, 0.6);
-        p->setDisplayRange(0.0, 0.6);
+        p->setRange(0.0, 1.5);
+        p->setDisplayRange(0.0, 1.0);
         p->setIncrement(0.01);
         p->setAnimates(true);
         p->setParent(*grpFrame);
@@ -1764,8 +1769,8 @@ void describeSharedTailGroups(OFX::ImageEffectDescriptor& desc,
         p->setLabels("Top Flange", "Top Flange", "Top Flange");
         p->setHint("Top bezel flange height (expand for a top nameplate label; screws stay corner-locked)");
         p->setDefault(0.070);
-        p->setRange(0.005, 0.5);
-        p->setDisplayRange(0.01, 0.35);
+        p->setRange(0.0, 1.5);
+        p->setDisplayRange(0.0, 0.6);
         p->setIncrement(0.002);
         p->setAnimates(true);
         p->setParent(*grpFrame);
@@ -1776,8 +1781,8 @@ void describeSharedTailGroups(OFX::ImageEffectDescriptor& desc,
         p->setLabels("Bottom Flange", "Bottom Flange", "Bottom Flange");
         p->setHint("Bottom bezel flange height (expand for a bottom nameplate label; screws stay corner-locked)");
         p->setDefault(0.070);
-        p->setRange(0.005, 0.5);
-        p->setDisplayRange(0.01, 0.35);
+        p->setRange(0.0, 1.5);
+        p->setDisplayRange(0.0, 0.6);
         p->setIncrement(0.002);
         p->setAnimates(true);
         p->setParent(*grpFrame);
@@ -1788,8 +1793,8 @@ void describeSharedTailGroups(OFX::ImageEffectDescriptor& desc,
         p->setLabels("Left Flange", "Left Flange", "Left Flange");
         p->setHint("Left bezel flange width (screws stay corner-locked)");
         p->setDefault(0.082);
-        p->setRange(0.005, 0.5);
-        p->setDisplayRange(0.01, 0.35);
+        p->setRange(0.0, 1.5);
+        p->setDisplayRange(0.0, 0.6);
         p->setIncrement(0.002);
         p->setAnimates(true);
         p->setParent(*grpFrame);
@@ -1800,8 +1805,8 @@ void describeSharedTailGroups(OFX::ImageEffectDescriptor& desc,
         p->setLabels("Right Flange", "Right Flange", "Right Flange");
         p->setHint("Right bezel flange width (screws stay corner-locked)");
         p->setDefault(0.082);
-        p->setRange(0.005, 0.5);
-        p->setDisplayRange(0.01, 0.35);
+        p->setRange(0.0, 1.5);
+        p->setDisplayRange(0.0, 0.6);
         p->setIncrement(0.002);
         p->setAnimates(true);
         p->setParent(*grpFrame);
@@ -1812,8 +1817,8 @@ void describeSharedTailGroups(OFX::ImageEffectDescriptor& desc,
         p->setLabels("Bevel Width", "Bevel Width", "Bevel Width");
         p->setHint("Width of outer and inner 45-degree chamfer bevels");
         p->setDefault(0.012);
-        p->setRange(0.001, 0.1);
-        p->setDisplayRange(0.002, 0.04);
+        p->setRange(0.0, 0.25);
+        p->setDisplayRange(0.0, 0.08);
         p->setIncrement(0.001);
         p->setAnimates(true);
         p->setParent(*grpFrame);
@@ -1824,8 +1829,20 @@ void describeSharedTailGroups(OFX::ImageEffectDescriptor& desc,
         p->setLabels("Screw Size", "Screw Size", "Screw Size");
         p->setHint("Diameter of the four 3D domed slotted corner machine screws");
         p->setDefault(0.040);
-        p->setRange(0.005, 0.2);
-        p->setDisplayRange(0.008, 0.08);
+        p->setRange(0.002, 0.5);
+        p->setDisplayRange(0.005, 0.16);
+        p->setIncrement(0.002);
+        p->setAnimates(true);
+        p->setParent(*grpFrame);
+        page->addChild(*p);
+    }
+    {
+        OFX::DoubleParamDescriptor* p = desc.defineDoubleParam(kParamFrameScrewOffset);
+        p->setLabels("Screw Offset", "Screw Offset", "Screw Offset");
+        p->setHint("Inset distance from each outer bezel corner to the screw center");
+        p->setDefault(0.040);
+        p->setRange(0.0, 1.0);
+        p->setDisplayRange(0.01, 0.25);
         p->setIncrement(0.002);
         p->setAnimates(true);
         p->setParent(*grpFrame);
@@ -1836,8 +1853,8 @@ void describeSharedTailGroups(OFX::ImageEffectDescriptor& desc,
         p->setLabels("Pointer Size", "Pointer Size", "Pointer Size");
         p->setHint("Size of the optional red side index pointers");
         p->setDefault(0.024);
-        p->setRange(0.004, 0.15);
-        p->setDisplayRange(0.006, 0.06);
+        p->setRange(0.0, 0.4);
+        p->setDisplayRange(0.0, 0.12);
         p->setIncrement(0.002);
         p->setAnimates(true);
         p->setParent(*grpFrame);
@@ -1886,8 +1903,8 @@ void describeSharedTailGroups(OFX::ImageEffectDescriptor& desc,
         p->setLabels("Label Size", "Label Size", "Label Size");
         p->setHint("Font size relative to the bezel scale");
         p->setDefault(0.042);
-        p->setRange(0.005, 0.35);
-        p->setDisplayRange(0.01, 0.16);
+        p->setRange(0.002, 0.8);
+        p->setDisplayRange(0.005, 0.30);
         p->setIncrement(0.002);
         p->setAnimates(true);
         p->setParent(*grpLabel);
@@ -1898,8 +1915,8 @@ void describeSharedTailGroups(OFX::ImageEffectDescriptor& desc,
         p->setLabels("Label Tracking", "Label Tracking", "Label Tracking");
         p->setHint("Horizontal letter spacing multiplier (1.0 = natural font kerning)");
         p->setDefault(1.08);
-        p->setRange(0.5, 3.0);
-        p->setDisplayRange(0.8, 1.8);
+        p->setRange(0.2, 5.0);
+        p->setDisplayRange(0.5, 3.0);
         p->setIncrement(0.02);
         p->setAnimates(true);
         p->setParent(*grpLabel);
@@ -1924,8 +1941,8 @@ void describeSharedTailGroups(OFX::ImageEffectDescriptor& desc,
         p->setLabels("Label X Offset", "Label X Offset", "Label X Offset");
         p->setHint("Horizontal offset from the selected Label Position anchor");
         p->setDefault(0.0);
-        p->setRange(-1.0, 1.0);
-        p->setDisplayRange(-0.35, 0.35);
+        p->setRange(-3.0, 3.0);
+        p->setDisplayRange(-0.6, 0.6);
         p->setIncrement(0.005);
         p->setAnimates(true);
         p->setParent(*grpLabel);
@@ -1936,8 +1953,8 @@ void describeSharedTailGroups(OFX::ImageEffectDescriptor& desc,
         p->setLabels("Label Y Offset", "Label Y Offset", "Label Y Offset");
         p->setHint("Vertical offset from the selected Label Position anchor (+ moves up, - moves down)");
         p->setDefault(0.0);
-        p->setRange(-1.0, 1.0);
-        p->setDisplayRange(-0.35, 0.35);
+        p->setRange(-3.0, 3.0);
+        p->setDisplayRange(-0.6, 0.6);
         p->setIncrement(0.005);
         p->setAnimates(true);
         p->setParent(*grpLabel);
@@ -1961,8 +1978,8 @@ void describeSharedTailGroups(OFX::ImageEffectDescriptor& desc,
         p->setLabels("Label Relief / Thickness", "Label Relief / Thickness", "Label Relief / Thickness");
         p->setHint("Depth of stamped/engraved grooves or thickness of raised metal / enamel paint");
         p->setDefault(0.85);
-        p->setRange(0.0, 2.0);
-        p->setDisplayRange(0.0, 1.5);
+        p->setRange(0.0, 3.0);
+        p->setDisplayRange(0.0, 2.0);
         p->setIncrement(0.05);
         p->setAnimates(true);
         p->setParent(*grpLabel);

@@ -586,7 +586,7 @@ inline BezelHeightSampleGPU evalBezelHeight(constant MetalUniforms& u,
         out.labelCov = rg.x;
         float bevH = rg.y;
         if (bevH > 1e-5f && out.flatMask > 1e-4f) {
-            float d = clamp(u.frameLabelDepth, 0.0f, 2.0f);
+            float d = clamp(u.frameLabelDepth, 0.0f, 3.0f);
             float hScale = -0.34f * d;
             if (u.frameLabelAppearance == 1) {
                 hScale = -0.22f * d;
@@ -615,7 +615,7 @@ inline BezelHeightSampleGPU evalBezelHeight(constant MetalUniforms& u,
             }
             supp *= (1.0f - lblSupp * out.labelCov);
         }
-        h += out.microNoise * (0.14f * clamp(u.frameCrinkleAmount, 0.0f, 1.0f)) * supp;
+        h += out.microNoise * (0.14f * clamp(u.frameCrinkleAmount, 0.0f, 1.5f)) * supp;
     }
 
     out.h = h;
@@ -787,7 +787,7 @@ inline MetalFrameSampleGPU evalMetalFrame(constant MetalUniforms& u,
         float difTerm = (0.86f * diffKey + 0.16f * ndotlRim) * (0.35f + 0.78f * sh);
         float totalDiff = ambTerm + difTerm;
 
-        float poreTone = 1.0f + hc.microNoise * (0.16f * clamp(u.frameCrinkleAmount, 0.0f, 1.0f));
+        float poreTone = 1.0f + hc.microNoise * (0.16f * clamp(u.frameCrinkleAmount, 0.0f, 1.5f));
         float3 albedo = clamp(float3(u.frameMetalR, u.frameMetalG, u.frameMetalB) * poreTone, 0.0f, 1.0f);
 
         float wearMix = 0.0f;

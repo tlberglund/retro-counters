@@ -298,7 +298,7 @@ inline BezelHeightSample evalBezelHeight(const MetalFrameGeometry& geom,
         sampleLabelRG(geom.labelRaster.get(), px - geom.labelOriginX, py - geom.labelOriginY, cov, bevH);
         out.labelCov = cov;
         if (bevH > 1e-5f && out.flatMask > 1e-4f) {
-            const float d = clampf(params.labelDepth, 0.0f, 2.0f);
+            const float d = clampf(params.labelDepth, 0.0f, 3.0f);
             float hScale = -0.34f * d;
             if (params.labelAppearance == LabelAppearance::EngravedPaintFill) {
                 hScale = -0.22f * d;
@@ -328,7 +328,7 @@ inline BezelHeightSample evalBezelHeight(const MetalFrameGeometry& geom,
             }
             supp *= (1.0f - lblSupp * out.labelCov);
         }
-        h += out.microNoise * (0.14f * clamp01(params.crinkleAmount)) * supp;
+        h += out.microNoise * (0.14f * clampf(params.crinkleAmount, 0.0f, 1.5f)) * supp;
     }
 
     out.h = h;
@@ -427,10 +427,10 @@ MetalFrameGeometry computeMetalFrameGeometry(const DisplayLayout& layout,
     const float fScale = std::max(0.1f, params.frameScale);
     g.scaleRef = (baseWinH / 0.45f) * fScale;
 
-    g.padTopPx    = std::max(1.0f, params.padTop    * g.scaleRef);
-    g.padBottomPx = std::max(1.0f, params.padBottom * g.scaleRef);
-    g.padLeftPx   = std::max(1.0f, params.padLeft   * g.scaleRef);
-    g.padRightPx  = std::max(1.0f, params.padRight  * g.scaleRef);
+    g.padTopPx    = std::max(0.0f, params.padTop    * g.scaleRef);
+    g.padBottomPx = std::max(0.0f, params.padBottom * g.scaleRef);
+    g.padLeftPx   = std::max(0.0f, params.padLeft   * g.scaleRef);
+    g.padRightPx  = std::max(0.0f, params.padRight  * g.scaleRef);
 
     g.outerW  = g.winW + g.padLeftPx + g.padRightPx;
     g.outerH  = g.winH + g.padTopPx + g.padBottomPx;
@@ -438,33 +438,29 @@ MetalFrameGeometry computeMetalFrameGeometry(const DisplayLayout& layout,
     g.outerCx = g.cx + 0.5f * (g.padRightPx - g.padLeftPx);
     g.outerCy = g.cy + 0.5f * (g.padTopPx - g.padBottomPx);
 
-    const float cr = clampf(params.cornerRadius, 0.0f, 0.5f);
+    const float cr = clampf(params.cornerRadius, 0.0f, 1.0f);
     const float minOuter = std::min(g.outerW, g.outerH);
     const float minWin   = std::min(g.winW, g.winH);
     g.outerR = std::min(0.5f * minOuter, cr * minOuter * 0.35f);
     g.winR   = std::min(0.5f * minWin, g.outerR * 0.25f);
 
-    g.bevelPx       = std::max(0.5f, params.bevelWidth * g.scaleRef);
+    g.bevelPx       = std::max(0.0f, params.bevelWidth * g.scaleRef);
     g.screwDiamPx   = std::max(0.0f, params.screwSize * g.scaleRef);
     g.pointerSizePx = std::max(0.0f, params.pointerSize * g.scaleRef);
 
-    // Corner-locked screws: always stay tight to outer corners regardless of flange expansion
+    // Corner-locked screws positioned at Screw Offset inward from each outer corner
     const float outerLeft   = g.outerCx - 0.5f * g.outerW;
     const float outerRight  = g.outerCx + 0.5f * g.outerW;
     const float outerBottom = g.outerCy - 0.5f * g.outerH;
     const float outerTop    = g.outerCy + 0.5f * g.outerH;
 
-    const float idealIns = 1.45f * g.bevelPx + 0.68f * g.screwDiamPx;
-    const float insL = std::min(idealIns, 0.54f * g.padLeftPx);
-    const float insR = std::min(idealIns, 0.54f * g.padRightPx);
-    const float insT = std::min(idealIns, 0.54f * g.padTopPx);
-    const float insB = std::min(idealIns, 0.54f * g.padBottomPx);
+    const float screwIns = std::max(0.0f, params.screwOffset) * g.scaleRef;
 
     // 0=TL, 1=TR, 2=BL, 3=BR
-    g.screwX[0] = outerLeft + insL;   g.screwY[0] = outerTop - insT;
-    g.screwX[1] = outerRight - insR;  g.screwY[1] = outerTop - insT;
-    g.screwX[2] = outerLeft + insL;   g.screwY[2] = outerBottom + insB;
-    g.screwX[3] = outerRight - insR;  g.screwY[3] = outerBottom + insB;
+    g.screwX[0] = outerLeft + screwIns;   g.screwY[0] = outerTop - screwIns;
+    g.screwX[1] = outerRight - screwIns;  g.screwY[1] = outerTop - screwIns;
+    g.screwX[2] = outerLeft + screwIns;   g.screwY[2] = outerBottom + screwIns;
+    g.screwX[3] = outerRight - screwIns;  g.screwY[3] = outerBottom + screwIns;
 
     const float dsPad = 0.045f * g.scaleRef + 4.0f;
     g.boundHalfW = 0.5f * g.outerW + dsPad;
@@ -638,7 +634,7 @@ MetalFrameSample evaluateMetalFramePixel(const MetalFrameGeometry& geom,
         const float totalDiff = ambTerm + difTerm;
 
         // 1. Cast-iron wrinkle-enamel base albedo (with subtle pore micro-darkening)
-        const float poreTone = 1.0f + hc.microNoise * (0.16f * clamp01(params.crinkleAmount));
+        const float poreTone = 1.0f + hc.microNoise * (0.16f * clampf(params.crinkleAmount, 0.0f, 1.5f));
         Float3 albedo{
             clamp01(params.metalColorR * poreTone),
             clamp01(params.metalColorG * poreTone),

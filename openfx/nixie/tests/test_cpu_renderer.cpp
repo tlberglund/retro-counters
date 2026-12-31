@@ -262,7 +262,7 @@ int main() {
         CHECK_NEAR(fgLow.cy, fg.cy + 0.15f * frp.layout.tubeHeightPx, 1e-2f);
         CHECK_NEAR(fgLow.padLeftPx, fg.padLeftPx, 1e-2f);
 
-        // 8. Asymmetric 4-way flanges keep corner screws locked to the outer corners
+        // 8. Asymmetric 4-way flanges keep corner screws locked at Screw Offset from each outer corner
         MetalFrameParams asym = frp.frame;
         asym.windowHeight = 1.0f;
         asym.windowYOffset = 0.0f;
@@ -270,19 +270,19 @@ int main() {
         asym.padBottom = 0.05f;
         asym.padLeft = 0.15f;
         asym.padRight = 0.06f;
+        asym.screwOffset = 0.045f;
         const MetalFrameGeometry fgAsym = computeMetalFrameGeometry(frp.layout, asym);
         CHECK(fgAsym.valid);
         const float outerTop    = fgAsym.outerCy + 0.5f * fgAsym.outerH;
         const float outerBottom = fgAsym.outerCy - 0.5f * fgAsym.outerH;
         const float outerLeft   = fgAsym.outerCx - 0.5f * fgAsym.outerW;
         const float outerRight  = fgAsym.outerCx + 0.5f * fgAsym.outerW;
-        const float idealIns    = 1.45f * fgAsym.bevelPx + 0.68f * fgAsym.screwDiamPx;
-        // Top & left flanges are wide (> 2 * idealIns), so TL screw stays locked at idealIns from outer corner
-        CHECK_NEAR(outerTop - fgAsym.screwY[0], idealIns, 1e-2f);
-        CHECK_NEAR(fgAsym.screwX[0] - outerLeft, idealIns, 1e-2f);
-        // Bottom & right screws stay inside their narrower flanges
-        CHECK(fgAsym.screwY[3] > outerBottom && fgAsym.screwY[3] < fgAsym.cy - 0.5f * fgAsym.winH);
-        CHECK(fgAsym.screwX[3] < outerRight  && fgAsym.screwX[3] > fgAsym.cx + 0.5f * fgAsym.winW);
+        const float expectedIns = asym.screwOffset * fgAsym.scaleRef;
+        // All 4 screws sit at exactly Screw Offset from their respective outer corners
+        CHECK_NEAR(outerTop - fgAsym.screwY[0], expectedIns, 1e-2f);
+        CHECK_NEAR(fgAsym.screwX[0] - outerLeft, expectedIns, 1e-2f);
+        CHECK_NEAR(fgAsym.screwY[3] - outerBottom, expectedIns, 1e-2f);
+        CHECK_NEAR(outerRight - fgAsym.screwX[3], expectedIns, 1e-2f);
 
         // 9. CoreText LabelRasterizer bottom-up orientation & anchor placement
         auto rasterL = rasterizeFrameLabel("L", 0, "", 48.0f, 1.0f, LabelAppearance::EngravedStamped, 1080.0f);

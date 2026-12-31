@@ -40,6 +40,7 @@ struct MetalFrameParams {
     float padRight       = 0.082f;
     float bevelWidth     = 0.012f;
     float screwSize      = 0.040f;
+    float screwOffset    = 0.040f; // Inset distance from each outer bezel corner (in bezel scale units)
     float pointerSize    = 0.024f;
 
     // 2.5D shaded Frame Label (engraved, paint-filled, embossed, or thick enamel)
