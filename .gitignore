@@ -1,0 +1,30 @@
+# macOS / editor metadata
+.DS_Store
+.AppleDouble
+.LSOverride
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Build artifacts
+build/
+**/build/
+*.o
+*.a
+*.dylib
+*.ofx.bundle/
+
+# Blender auto-backups
+*.blend1
+*.blend2
+
+# Screen recordings / large scratch captures
+*.screenflow/
+*.screenflow
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
