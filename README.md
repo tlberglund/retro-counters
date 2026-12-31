@@ -1,6 +1,6 @@
 # Retro Counters
 
-This repo contains two retro numeric display suites for **DaVinci Resolve**,— plus the Blender 3D models, vector references, and linear HDR EXR plates that power them.
+This repo contains two retro numeric display suites for **DaVinci Resolve**, plus the Blender 3D models, vector references, and linear HDR EXR plates that power them.
 
 ### Retro Rotary Suite (`fusion/rotary/`)
 Fusion-native 3D Edit-page generators modeled after 1950s/60s mechanical drum counters, with ease-in/ease-out detent carry, optional motion blur, and a built-in auto-fitting cast-metal bezel.
