@@ -2,8 +2,16 @@
 
 This repo contains two retro numeric display suites for **DaVinci Resolve**,— plus the Blender 3D models, vector references, and linear HDR EXR plates that power them.
 
-1. **Retro Rotary Suite** (`fusion/rotary/`) — Fusion-native 3D Edit-page generators modeled after 1950s/60s mechanical drum counters, with ease-in/ease-out detent carry, optional motion blur, and a built-in auto-fitting cast-metal bezel.
-2. **Nixie Tube OpenFX Suite** (`openfx/nixie/`) — Native Apple Silicon (`arm64`) Metal-accelerated OpenFX 1.4 plugins rendering photorealistic IN-8 Nixie tubes and NE-2 neon separators from additive 16-bit linear HDR EXR plates, with physical cross-fades, power-up/flicker simulation, color-managed output, and a matching built-in cast-metal bezel. This is an OpenFX plugin, and it would be nice if I'd tested a Windows build or deploying it into some other OpenFX-compatible editor, but alas, I am a man of clay feet.
+### Retro Rotary Suite (`fusion/rotary/`)
+Fusion-native 3D Edit-page generators modeled after 1950s/60s mechanical drum counters, with ease-in/ease-out detent carry, optional motion blur, and a built-in auto-fitting cast-metal bezel.
+
+<img width="592" height="270" alt="counter-animation" src="https://github.com/user-attachments/assets/3492df5d-26ec-4fbd-bcb7-36a0ca048a40" />
+
+### Nixie Tube OpenFX Suite (`openfx/nixie/`)
+Native Apple Silicon (`arm64`) Metal-accelerated OpenFX 1.4 plugins rendering photorealistic IN-8 Nixie tubes and NE-2 neon separators from additive 16-bit linear HDR EXR plates, with physical cross-fades, power-up/flicker simulation, color-managed output, and a matching built-in cast-metal bezel. This is an OpenFX plugin, and it would be nice if I'd tested a Windows build or deploying it into some other OpenFX-compatible editor, but alas, I am a man of clay feet.
+
+<img width="584" height="240" alt="nixie-animation" src="https://github.com/user-attachments/assets/3c041c96-8e14-42d0-8da3-2ad288946a28" />
+
 
 ---
 
